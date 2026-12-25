@@ -1,11 +1,71 @@
 <!DOCTYPE html>
-<html>
+<html lang="ko">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <!-- 아이폰/안드로이드 홈 화면 추가 시 주소창 숨김(전체화면 앱 모드) -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href='data:application/manifest+json,{"name":"양래바보 게임","short_name":"양래게임","display":"fullscreen","orientation":"landscape"}'>
   <title>나의 게임 웹사이트</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #111;
+      color: #fff;
+      font-family: sans-serif;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      text-align: center;
+    }
+    h1 { font-size: 24px; margin-bottom: 20px; }
+    button {
+      padding: 15px 30px;
+      font-size: 18px;
+      font-weight: bold;
+      color: #fff;
+      background-color: #2ea44f;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    button:active { transform: scale(0.96); }
+    p { margin-top: 15px; font-size: 13px; color: #aaa; }
+  </style>
 </head>
 <body>
   <h1>환영합니다! 내 첫 웹사이트입니다.</h1>
+  <button id="fsBtn" onclick="toggleFullScreen()">전체화면으로 전환</button>
+  <p>아이폰은 하단 공유 버튼 → '홈 화면에 추가' 시 주소창이 사라집니다.</p>
+
+  <script>
+    function toggleFullScreen() {
+      const elem = document.documentElement;
+      if (!document.fullscreenElement) {
+        if (elem.requestFullscreen) {
+          elem.requestFullscreen().then(() => {
+            if (screen.orientation && screen.orientation.lock) {
+              screen.orientation.lock('landscape').catch(() => {});
+            }
+          }).catch(() => {});
+        } else if (elem.webkitRequestFullscreen) {
+          elem.webkitRequestFullscreen();
+        }
+        document.getElementById('fsBtn').innerText = '전체화면 끄기';
+      } else {
+        if (document.exitFullscreen) {
+          document.exitFullscreen();
+        } else if (document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        }
+        document.getElementById('fsBtn').innerText = '전체화면으로 전환';
+      }
+    }
+  </script>
 </body>
 </html>
