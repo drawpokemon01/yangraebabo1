@@ -12,113 +12,93 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
     body {
-      background: radial-gradient(circle at center, #1e1b4b 0%, #090d16 100%);
-      color: #fff;
+      /* 그리신 그림을 화면 배경 전체에 꽉 채우는 설정 */
+      background-color: #ffffff;
+      background-image: url('title.png');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      
       font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
       display: flex;
       flex-direction: column;
-      justify-content: center;
+      justify-content: flex-end; /* 그림이 가려지지 않게 글자와 버튼을 아래쪽으로 배치 */
       align-items: center;
       height: 100vh;
       overflow: hidden;
       text-align: center;
       position: relative;
+      padding-bottom: 45px;
     }
 
-    .arena-grid {
+    /* 글자와 버튼이 배경 그림 위에서도 선명하게 보이도록 아래쪽만 살짝 반투명 그라데이션 처리 */
+    .bottom-overlay {
       position: absolute;
       inset: 0;
-      background-image: 
-        linear-gradient(rgba(56, 189, 248, 0.12) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(56, 189, 248, 0.12) 1px, transparent 1px);
-      background-size: 40px 40px;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.25) 45%, rgba(255, 255, 255, 0) 100%);
       z-index: 0;
-      animation: gridMove 15s linear infinite;
-    }
-    @keyframes gridMove {
-      0% { background-position: 0 0; }
-      100% { background-position: 40px 40px; }
     }
 
     .container {
       position: relative;
       z-index: 1;
-      padding: 15px;
+      padding: 10px 20px;
       max-width: 95%;
       display: flex;
       flex-direction: column;
       align-items: center;
     }
 
-    /* 내가 그린 타이틀 그림 스타일 */
-    .title-art {
-      width: min(320px, 65vw);
-      max-height: 36vh;
-      object-fit: contain;
-      background-color: #ffffff;
-      border-radius: 20px;
-      padding: 8px;
-      margin-bottom: 14px;
-      border: 3px solid #38bdf8;
-      box-shadow: 0 0 25px rgba(56, 189, 248, 0.6);
-      animation: floatArt 3s ease-in-out infinite;
-    }
-    @keyframes floatArt {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-6px); }
-    }
-
     .badge {
       display: inline-block;
-      background: rgba(244, 63, 94, 0.2);
-      border: 1px solid #f43f5e;
-      color: #fda4af;
-      padding: 3px 10px;
+      background: rgba(244, 63, 94, 0.9);
+      color: #fff;
+      padding: 4px 12px;
       border-radius: 20px;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: bold;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
     }
 
     h1 {
-      font-size: clamp(26px, 6vw, 44px);
+      font-size: clamp(30px, 7vw, 52px);
       font-weight: 900;
+      color: #ffffff;
       margin-bottom: 16px;
-      background: linear-gradient(to right, #38bdf8, #818cf8, #f472b6);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.5));
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.9), 0 0 20px rgba(56, 189, 248, 0.8);
     }
 
     .btn-group {
       display: flex;
-      gap: 10px;
+      gap: 12px;
       justify-content: center;
       flex-wrap: wrap;
     }
 
     .btn-start {
-      padding: 14px 30px;
-      font-size: 16px;
+      padding: 15px 34px;
+      font-size: 17px;
       font-weight: bold;
       color: #fff;
       background: linear-gradient(135deg, #f43f5e, #e11d48);
-      border: none;
-      border-radius: 12px;
+      border: 2px solid #fff;
+      border-radius: 14px;
       cursor: pointer;
-      box-shadow: 0 4px 15px rgba(244, 63, 94, 0.5);
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6);
     }
     .btn-start:active { transform: scale(0.95); }
 
     .btn-fs {
-      padding: 14px 20px;
-      font-size: 15px;
+      padding: 15px 22px;
+      font-size: 16px;
       font-weight: bold;
-      color: #e2e8f0;
-      background: rgba(30, 41, 59, 0.85);
-      border: 1px solid #475569;
-      border-radius: 12px;
+      color: #fff;
+      background: rgba(15, 23, 42, 0.85);
+      border: 2px solid #94a3b8;
+      border-radius: 14px;
       cursor: pointer;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6);
     }
     .btn-fs:active { transform: scale(0.95); }
 
@@ -126,18 +106,17 @@
       position: absolute;
       bottom: 10px;
       font-size: 11px;
-      color: #64748b;
+      color: #e2e8f0;
       z-index: 1;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.9);
       padding: 0 10px;
     }
   </style>
 </head>
 <body>
-  <div class="arena-grid"></div>
+  <div class="bottom-overlay"></div>
 
   <div class="container">
-    <!-- 업로드한 그림이 표시되는 부분 -->
-    <img src="title.png" alt="양래 아레나 일러스트" class="title-art">
     <div class="badge">PC · MOBILE 시참 대전</div>
     <h1>양래 아레나💥</h1>
     
