@@ -114,7 +114,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
     <button class="btn1" style="width:100%" onclick="exitG()">🏠 로비로 돌아가기</button>
   </div>
 </div>
-  <div id="game">
+<div id="game">
   <div id="hitFlash"></div>
   <div class="hud-left">
     <div class="pbadge" id="rtxt">접속 중...</div>
@@ -148,7 +148,6 @@ const imgs={
   "탄농이":loadSmartImg(["tannong.png","Tannong.png","tannong.jpg","Tannong.jpg"]),
   "촛농이":loadSmartImg(["chotnong.png","Chotnong.png","chotnong.jpg","Chotnong.jpg"])
 };
-
 const WEAPONS=[
   {id:"w1",name:"무기1",icon:"⚔️",color:"#38bdf8",range:110,img:loadSmartImg(["weapon1.png","Weapon1.png","weapon1.jpg"])},
   {id:"w2",name:"무기2",icon:"🔨",color:"#facc15",range:110,img:loadSmartImg(["weapon2.png","Weapon2.png","weapon2.jpg"])},
@@ -180,8 +179,7 @@ function updateAtkUI(){
     const w=me.weapon;
     const visual=(w.img&&!w.img.failed&&w.img.complete&&w.img.naturalWidth>0)?'<img class="w-btn-img" src="'+w.img.src+'">':'<span style="font-size:22px">'+w.icon+'</span>';
     atkBtn.innerHTML=visual+'<span>'+me.weaponTimer.toFixed(1)+'s</span>';
-  }
-  else{atkBtn.className='';atkBtn.innerHTML='무기 없음';}
+  }else{atkBtn.className='';atkBtn.innerHTML='무기 없음';}
   if(me.dashCool>0){dashBtn.className='cool';dashBtn.innerHTML='⚡<br>'+me.dashCool.toFixed(1)+'s';}
   else{dashBtn.className='';dashBtn.innerHTML='⚡<br>대쉬';}
 }
@@ -216,8 +214,7 @@ function openAugSelect(){
   }
 }
 function pickAug(aug){
-  aug.apply(boss);
-  document.getElementById('augModal').style.display='none';
+  aug.apply(boss);document.getElementById('augModal').style.display='none';
   resetPositions();spawnNextChallenger();renderAugTags();
   paused=false;lastTime=performance.now();
 }
@@ -230,7 +227,7 @@ function renderQueue(){
     ql.appendChild(div);
   });
 }
-function openM(){saveNick();document.getElementById('modal').style.display='flex';document.getElementById('err').style.display='none';document.getElementById('pwin').value='';}
+  function openM(){saveNick();document.getElementById('modal').style.display='flex';document.getElementById('err').style.display='none';document.getElementById('pwin').value='';}
 function closeM(){document.getElementById('modal').style.display='none';}
 function checkPW(){if(document.getElementById('pwin').value===PW)startG('양래');else document.getElementById('err').style.display='block';}
 function resetPositions(){boss.x=80;boss.y=H/2;boss.invul=1.0;boss.dashTime=0;boss.lockTime=0;boss.pendingAtk=null;challenger.x=W-80;challenger.y=H/2;challenger.hp=3;challenger.maxHp=3;challenger.weapon=null;challenger.weaponTimer=0;challenger.invul=1.0;challenger.dashTime=0;challenger.lockTime=0;challenger.pendingAtk=null;}
@@ -252,7 +249,7 @@ function startG(r){
   renderAugTags();updateHUD();renderQueue();updateAtkUI();lastTime=performance.now();
   if(!run){run=true;requestAnimationFrame(loop);}
 }
-function spawnNextChallenger(){
+  function spawnNextChallenger(){
   const next=queue.shift()||{name:"도전자",role:Math.random()<0.5?"탄농이":"촛농이",isMe:false};
   if(!next.isMe)queue.push({name:"시청자"+Math.floor(10+Math.random()*89),role:Math.random()<0.5?"탄농이":"촛농이",isMe:false});
   isSpectating=(myRole!=="양래"&&!next.isMe);
@@ -343,12 +340,7 @@ function loop(now){
   if(bg.complete&&bg.naturalWidth>0)ctx.drawImage(bg,0,0,W,H);else{ctx.fillStyle='#065f46';ctx.fillRect(0,0,W,H);}
   for(let i=dashEffects.length-1;i>=0;i--){const d=dashEffects[i];d.timer-=dt;ctx.strokeStyle='rgba(56,189,248,'+(d.timer*3.5)+')';ctx.lineWidth=3;ctx.beginPath();ctx.arc(d.x,d.y,32*(1.2-d.timer*3),0,Math.PI*2);ctx.stroke();if(d.timer<=0)dashEffects.splice(i,1);}
   if(telegraph){const a=0.35+0.45*Math.abs(Math.sin(now*0.012));ctx.fillStyle='rgba(239,68,68,'+(a*0.45)+')';ctx.fillRect(telegraph.x-26,telegraph.y-26,52,52);ctx.lineWidth=3;ctx.strokeStyle='rgba(255,50,50,'+(a+0.2)+')';ctx.strokeRect(telegraph.x-26,telegraph.y-26,52,52);}
-  for(let i=0;i<weapons.length;i++){
-    const w=weapons[i];w.bob+=dt*5;const wy=w.y+Math.sin(w.bob)*4;
-    ctx.fillStyle='rgba(15,23,42,0.8)';ctx.beginPath();ctx.arc(w.x,wy,24,0,Math.PI*2);ctx.fill();
-    ctx.lineWidth=2.5;ctx.strokeStyle=w.type.color;ctx.stroke();
-    drawWeaponVisual(w.type,w.x,wy,36);
-  }
+  for(let i=0;i<weapons.length;i++){const w=weapons[i];w.bob+=dt*5;const wy=w.y+Math.sin(w.bob)*4;ctx.fillStyle='rgba(15,23,42,0.8)';ctx.beginPath();ctx.arc(w.x,wy,24,0,Math.PI*2);ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle=w.type.color;ctx.stroke();drawWeaponVisual(w.type,w.x,wy,36);}
   for(let i=swingEffects.length-1;i>=0;i--){
     const s=swingEffects[i];s.timer-=dt;
     ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.angle);
@@ -372,3 +364,4 @@ function toggleFS(){const e=document.documentElement;if(!document.fullscreenElem
 </script>
 </body>
 </html>
+
