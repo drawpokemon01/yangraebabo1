@@ -7,15 +7,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href='data:application/manifest+json,{"name":"양래 아레나","short_name":"양래아레나","display":"fullscreen","orientation":"landscape"}'>
 <title>양래 아레나💥</title>
-<script>
-document.write('<scr'+'ipt src="https://www.gstatic.'+'com/firebasejs/9.23.0/firebase-app-compat.js"></scr'+'ipt>');
-document.write('<scr'+'ipt src="https://www.gstatic.'+'com/firebasejs/9.23.0/firebase-database-compat.js"></scr'+'ipt>');
-</script>
+<script src="https://gstatic.com"></script>
+<script src="https://gstatic.com"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
 
-
-html,body{background:#090d16;font-family:sans-serif;height:100%;width:100%;overflow:hidden;position:fixed;inset:0;touch-action:none}
+  html,body{background:#090d16;font-family:sans-serif;height:100%;width:100%;overflow:hidden;position:fixed;inset:0;touch-action:none}
 #titleScreen{position:absolute;inset:0;background:#fff url('title.png') center/cover no-repeat;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;padding-bottom:45px;z-index:5}
 .overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.82) 0%,rgba(0,0,0,.2) 50%,transparent 100%);z-index:0}
 .nick-box{position:absolute;top:16px;right:16px;z-index:2;background:rgba(15,23,42,.85);border:2px solid #38bdf8;border-radius:14px;padding:8px 12px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 12px rgba(0,0,0,.5)}
@@ -25,7 +22,7 @@ html,body{background:#090d16;font-family:sans-serif;height:100%;width:100%;overf
 .badge{background:#f43f5e;color:#fff;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:bold;margin-bottom:8px}
 h1{font-size:clamp(30px,7vw,50px);font-weight:900;color:#fff;margin-bottom:16px;text-shadow:0 3px 10px #000}
 
-.btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  .btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 .btn1{padding:15px 32px;font-size:17px;font-weight:bold;color:#fff;background:#e11d48;border:2px solid #fff;border-radius:14px;cursor:pointer}
 .btn2{padding:15px 22px;font-size:16px;font-weight:bold;color:#fff;background:rgba(15,23,42,.85);border:2px solid #94a3b8;border-radius:14px;cursor:pointer}
 .guide{position:absolute;bottom:10px;font-size:11px;color:#e2e8f0;z-index:1;text-shadow:0 1px 3px #000}
@@ -35,7 +32,7 @@ h1{font-size:clamp(30px,7vw,50px);font-weight:900;color:#fff;margin-bottom:16px;
 .vbtns{display:flex;gap:10px;margin:10px 0 14px}
 .vbtn{flex:1;padding:12px;font-size:16px;font-weight:bold;border-radius:12px;cursor:pointer;color:#fff;border:2px solid #fff}
 
-.pwcol{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  .pwcol{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .pwrow{display:flex;gap:8px}
 .pwin{flex:1;padding:10px;border-radius:10px;border:1px solid #64748b;background:#0f172a;color:#fff;font-size:14px;user-select:text;-webkit-user-select:text;min-width:0}
 .pwbtn{padding:10px 14px;background:#db2777;color:#fff;font-weight:bold;border:none;border-radius:10px;cursor:pointer;white-space:nowrap}
@@ -46,7 +43,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 .pbadge{background:rgba(15,23,42,.85);border:2px solid #38bdf8;color:#fff;padding:6px 12px;border-radius:16px;font-size:13px;font-weight:bold;display:inline-block}
 .spec-banner{background:rgba(234,179,8,.92);color:#0f172a;padding:5px 12px;border-radius:12px;font-size:12px;font-weight:900;display:none}
 
-.aug-tags{display:flex;flex-wrap:wrap;gap:4px;max-width:250px}
+  .aug-tags{display:flex;flex-wrap:wrap;gap:4px;max-width:250px}
 .aug-tag{background:rgba(219,39,119,.9);border:1px solid #fbcfe8;color:#fff;font-size:10px;font-weight:bold;padding:2px 6px;border-radius:8px}
 .hud-right{position:fixed;top:12px;right:14px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:15}
 .hbtns{display:flex;gap:6px}
@@ -58,7 +55,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 .qitem.me{border-color:#ef4444;background:rgba(239,68,68,.22)}
 .qavatar{width:24px;height:24px;border-radius:6px;object-fit:contain;background:#0f172a}
 
-#joy{position:fixed;bottom:24px;left:24px;width:115px;height:115px;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.5);border-radius:50%;touch-action:none;z-index:30}
+  #joy{position:fixed;bottom:24px;left:24px;width:115px;height:115px;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.5);border-radius:50%;touch-action:none;z-index:30}
 #knob{position:absolute;top:50%;left:50%;width:48px;height:48px;margin-top:-24px;margin-left:-24px;background:rgba(255,255,255,.85);border-radius:50%;pointer-events:none}
 #dashBtn{position:fixed;bottom:26px;right:126px;width:72px;height:72px;border-radius:50%;border:3px solid #38bdf8;background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;font-size:13px;font-weight:bold;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:30;touch-action:none;box-shadow:0 0 14px rgba(56,189,248,.6)}
 #dashBtn.cool{background:rgba(15,23,42,.7);border-color:#475569;color:#94a3b8;box-shadow:none}
@@ -73,7 +70,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 </style>
 </head>
 
-<body>
+  <body>
 <div id="titleScreen">
   <div class="overlay"></div>
   <div class="nick-box">
@@ -91,7 +88,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
   <p class="guide">아이폰은 하단 공유 → '홈 화면에 추가' 시 주소창 없는 전체화면으로 실행됩니다.</p>
 </div>
 
-<div id="modal">
+    <div id="modal">
   <div class="mcard">
     <button class="mclose" onclick="closeM()">✕</button>
     <div style="font-size:19px;font-weight:bold;margin-bottom:12px;color:#38bdf8">🎮 아레나 입장하기</div>
@@ -113,7 +110,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
   </div>
 </div>
 
-<div id="augModal">
+    <div id="augModal">
   <div class="aug-wrap">
     <div style="font-size:20px;font-weight:900;color:#facc15" id="augTitle">✨ 처치 보상! 증강을 1개 선택하세요</div>
     <div style="font-size:12px;color:#94a3b8;margin-top:4px" id="augSub">선택하는 동안 게임이 일시정지됩니다.</div>
@@ -151,12 +148,14 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
   <button id="atkBtn" ontouchstart="swingWeapon(event)" onclick="swingWeapon(event)">무기 없음</button>
 </div>
 <script>
-firebase.initializeApp({databaseURL:"https://yangraebabo2-default-rtdb."+"firebaseio.com"});
+const FB_URL="https://yangraebabo2-default-rtdb."+"firebaseio.com";
+firebase.initializeApp({databaseURL:FB_URL});
 const db=firebase.database(),roomRef=db.ref("arena_room"),qRef=db.ref("arena_queue");
 const PW="1231",myUid="u_"+Math.random().toString(36).slice(2,9);
+let isConn=false;
+db.ref(".info/connected").on("value",s=>{isConn=!!s.val();updateHUD();});
 
-
-let myRole="탄농이",myNick="시청자",run=false,paused=false,targetKills=3,killCount=0,isSpectating=false,queueList=[],activeUid="",lastSync=0;
+  let myRole="탄농이",myNick="시청자",run=false,paused=false,targetKills=3,killCount=0,isSpectating=false,queueList=[],activeUid="",lastSync=0;
 const savedNick=localStorage.getItem('yangrae_nick');
 if(savedNick){document.getElementById('nickInput').value=savedNick;myNick=savedNick;}
 function saveNick(){const v=document.getElementById('nickInput').value.trim();localStorage.setItem('yangrae_nick',v);myNick=v||'시청자';}
@@ -173,7 +172,7 @@ const WEAPONS=[
   {id:"w3",name:"무기3",icon:"🔱",color:"#f43f5e",range:110,img:loadSmartImg(["weapon3.png","Weapon3.png","weapon3.jpg"])}
 ];
 
-const AUG_POOL=[
+  const AUG_POOL=[
   {id:"heal3",icon:"💖",name:"체력 즉시 3회복",desc:"체력을 즉시 3칸 회복",apply:b=>{b.hp=Math.min(b.maxHp,b.hp+3);}},
   {id:"shield",icon:"🛡️",name:"1회 방어",desc:"다음 피격 1회 무효화",apply:b=>{b.shield+=1;}},
   {id:"doubleDmg",icon:"💥",name:"다음 공격만 2데미지",desc:"다음 적중 공격 2데미지 (1회성)",apply:b=>{b.doubleNext=true;}},
@@ -190,7 +189,7 @@ const keys={};
 function resizeCanvas(){W=window.innerWidth;H=window.innerHeight;cv.width=W;cv.height=H;}
 window.addEventListener('resize',resizeCanvas);
 
-function wById(id){return WEAPONS.find(w=>w.id===id)||null;}
+  function wById(id){return WEAPONS.find(w=>w.id===id)||null;}
 function updateAtkUI(){
   const me=myRole==="양래"?boss:challenger;
   if(isSpectating){atkBtn.style.display='none';dashBtn.style.display='none';document.getElementById('joy').style.display='none';return;}
@@ -213,7 +212,8 @@ function renderAugTags(){
 }
 function addFloatText(x,y,txt,color){floatTexts.push({x:x,y:y,txt:txt,color:color,timer:0.95});}
 
-function renderQueue(){
+  
+    function renderQueue(){
   const ql=document.getElementById('qList');ql.innerHTML='';
   if(queueList.length===0){ql.innerHTML='<div style="font-size:11px;color:#94a3b8;text-align:center">대기열 비어있음</div>';return;}
   queueList.slice(0,4).forEach((q,idx)=>{
@@ -241,7 +241,7 @@ function openAugSelect(){
   document.getElementById('augModal').style.display='flex';
 }
 
-function pickAug(aug){
+  function pickAug(aug){
   aug.apply(boss);document.getElementById('augModal').style.display='none';
   boss.x=80;boss.y=H/2;boss.invul=1.0;boss.dashTime=0;boss.lockTime=0;boss.pendingAtk=null;
   renderAugTags();paused=false;roomRef.child("paused").set(false);pullNextFromQueue();
@@ -266,7 +266,7 @@ function pullNextFromQueue(){
   }
 }
 
-function startHost(){
+  function startHost(){
   saveNick();myRole="양래";closeM();resizeCanvas();
   targetKills=Math.max(1,parseInt(document.getElementById('goalIn').value)||3);killCount=0;paused=false;isSpectating=false;
   document.getElementById('titleScreen').style.display='none';document.getElementById('resultModal').style.display='none';document.getElementById('augModal').style.display='none';document.getElementById('game').style.display='block';
@@ -284,7 +284,7 @@ function joinViewer(r){
   if(!run){run=true;requestAnimationFrame(loop);}
 }
 
-qRef.orderByChild("ts").on("value",snap=>{
+  qRef.orderByChild("ts").on("value",snap=>{
   queueList=[];snap.forEach(c=>{queueList.push({key:c.key,...c.val()});});
   renderQueue();
   if(myRole==="양래"&&run&&!paused&&(!activeUid||activeUid==="")&&queueList.length>0)pullNextFromQueue();
@@ -306,7 +306,7 @@ roomRef.on("value",snap=>{
     weapons=(d.weapons||[]).map(w=>({x:w.nx*W,y:w.ny*H,type:wById(w.id),bob:0}));
     telegraph=d.telegraph?{x:d.telegraph.nx*W,y:d.telegraph.ny*H,type:wById(d.telegraph.id)}:null;
 
-    const c=d.challenger;
+        const c=d.challenger;
     if(c){
       const wasActive=!isSpectating;isSpectating=(c.uid!==myUid);
       if(wasActive&&isSpectating){alert('💀 탈락했습니다! 로비로 돌아갑니다.');exitG();return;}
@@ -327,8 +327,8 @@ roomRef.child("events").on("child_added",snap=>{
   if(ev.type==="hit"){shakeTime=0.22;if((myRole==="양래"&&ev.target==="boss")||(myRole!=="양래"&&!isSpectating&&ev.target==="challenger"))flashTime=0.28;if(ev.txt)addFloatText(ev.nx*W,ev.ny*H-40,ev.txt,ev.color||"#facc15");}
 });
 
-function pushEv(obj){roomRef.child("events").push({...obj,ts:Date.now()});}
-function updateHUD(){document.getElementById('rtxt').innerText='👑 처치: '+killCount+' / '+targetKills+'명';document.getElementById('specBanner').style.display=isSpectating?'block':'none';}
+  function pushEv(obj){roomRef.child("events").push({...obj,ts:Date.now()});}
+function updateHUD(){document.getElementById('rtxt').innerText=(isConn?'🟢 ':'🔴 ')+'처치: '+killCount+' / '+targetKills+'명';document.getElementById('specBanner').style.display=isSpectating?'block':'none';}
 function endRoom(win){if(myRole==="양래")roomRef.child("status").set(win?"win":"lose");showEnd(win);}
 function showEnd(win){run=false;paused=false;document.getElementById('augModal').style.display='none';document.getElementById('resTitle').innerText=win?'🎉 양래 최종 승리!':'💀 양래 패배!';document.getElementById('resDesc').innerText=win?('목표 시청자 '+targetKills+'명을 모두 물리쳤습니다!'):('목표 달성 실패! 양래가 잡은 시청자 수: '+killCount+'명');document.getElementById('resultModal').style.display='flex';}
 function exitG(){run=false;paused=false;qRef.orderByChild("uid").equalTo(myUid).once("value",s=>s.forEach(c=>c.ref.remove()));document.getElementById('game').style.display='none';document.getElementById('resultModal').style.display='none';document.getElementById('augModal').style.display='none';document.getElementById('titleScreen').style.display='flex';}
@@ -336,7 +336,7 @@ function triggerDash(ent){if(ent.dashCool>0||ent.dashTime>0||ent.lockTime>0||pau
 function doDash(e){if(e){e.preventDefault();e.stopPropagation();}if(!run||isSpectating||paused)return;triggerDash(myRole==="양래"?boss:challenger);}
 function startSwing(attacker,defender){if(!attacker.weapon||attacker.pendingAtk||attacker.lockTime>0||paused)return;const ang=attacker.face!==undefined?attacker.face:Math.atan2(defender.y-attacker.y,defender.x-attacker.x);attacker.pendingAtk={timer:0.3,angle:ang,weapon:attacker.weapon,target:defender,range:attacker.weapon.range};attacker.weapon=null;attacker.weaponTimer=0;updateAtkUI();}
 
-function resolveHit(attacker,atk){
+  function resolveHit(attacker,atk){
   attacker.lockTime=0.1;const defender=atk.target,ang=attacker.face!==undefined?attacker.face:atk.angle,wRange=atk.range;
   swingEffects.push({x:attacker.x,y:attacker.y,angle:ang,color:atk.weapon.color,range:wRange,timer:0.15});
   pushEv({type:"swing",nx:attacker.x/W,ny:attacker.y/H,ang:ang,color:atk.weapon.color,range:wRange});
@@ -358,7 +358,7 @@ function swingWeapon(e){if(e){e.preventDefault();e.stopPropagation();}if(!run||i
 window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if(e.code==='Space')swingWeapon(e);if(e.key==='Shift')doDash(e);});
 window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 
-const joy=document.getElementById('joy'),knob=document.getElementById('knob');
+  const joy=document.getElementById('joy'),knob=document.getElementById('knob');
 joy.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();if(joyId===null&&!paused){const t=e.changedTouches[0];joyId=t.identifier;moveJ(t);}},{passive:false});
 joy.addEventListener('touchmove',e=>{e.preventDefault();e.stopPropagation();for(let i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===joyId&&!paused){moveJ(e.changedTouches[i]);break;}}},{passive:false});
 function resetJ(e){for(let i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===joyId){joyId=null;jx=0;jy=0;knob.style.transform='translate(0px,0px)';break;}}}
@@ -377,7 +377,7 @@ function moveEnt(ent,vx,vy,dt){
 roomRef.child("pickIdx").on("value",s=>{const i=s.val();if(myRole==="양래"&&i!==null&&weapons[i]){weapons.splice(i,1);roomRef.child("weapons").set(weapons.map(w=>({nx:w.x/W,ny:w.y/H,id:w.type.id})));roomRef.child("pickIdx").remove();}});
 function drawWeaponVisual(wType,x,y,size){if(!wType)return;const wi=wType.img;if(wi&&!wi.failed&&wi.complete&&wi.naturalWidth>0){const r=wi.naturalWidth/wi.naturalHeight,h=size,w=h*r;ctx.drawImage(wi,x-w/2,y-h/2,w,h);}else{ctx.font=Math.round(size*0.7)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(wType.icon,x,y+2);}}
 
-function drawEnt(ent,imgKey){
+  function drawEnt(ent,imgKey){
   if(ent.pendingAtk){const p=1-(ent.pendingAtk.timer/0.3);ctx.save();ctx.translate(ent.x,ent.y);ctx.rotate(ent.face);ctx.fillStyle='rgba(255,255,255,0.22)';ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,ent.pendingAtk.range*p,-0.85,0.85);ctx.closePath();ctx.fill();ctx.strokeStyle=ent.pendingAtk.weapon.color;ctx.lineWidth=2;ctx.stroke();ctx.restore();}
   const charH=Math.max(62,Math.min(W,H)*0.13);
   if(ent===boss&&boss.shield>0){ctx.save();ctx.strokeStyle='rgba(56,189,248,0.85)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(ent.x,ent.y-charH*0.15,charH*0.52,0,Math.PI*2);ctx.stroke();ctx.restore();}
