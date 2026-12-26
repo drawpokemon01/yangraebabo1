@@ -12,17 +12,15 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
     body {
-      /* 그리신 그림을 화면 배경 전체에 꽉 채우는 설정 */
       background-color: #ffffff;
       background-image: url('title.png');
       background-size: cover;
       background-position: center;
       background-repeat: no-repeat;
-      
       font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
       display: flex;
       flex-direction: column;
-      justify-content: flex-end; /* 그림이 가려지지 않게 글자와 버튼을 아래쪽으로 배치 */
+      justify-content: flex-end;
       align-items: center;
       height: 100vh;
       overflow: hidden;
@@ -31,7 +29,6 @@
       padding-bottom: 45px;
     }
 
-    /* 글자와 버튼이 배경 그림 위에서도 선명하게 보이도록 아래쪽만 살짝 반투명 그라데이션 처리 */
     .bottom-overlay {
       position: absolute;
       inset: 0;
@@ -111,6 +108,110 @@
       text-shadow: 0 1px 4px rgba(0,0,0,0.9);
       padding: 0 10px;
     }
+
+    /* 입장 선택 팝업창(모달) 스타일 */
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      z-index: 10;
+      justify-content: center;
+      align-items: center;
+      padding: 15px;
+    }
+    .modal-box {
+      background: #1e293b;
+      border: 2px solid #38bdf8;
+      border-radius: 20px;
+      padding: 22px;
+      width: 100%;
+      max-width: 380px;
+      color: #fff;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+      position: relative;
+    }
+    .modal-close {
+      position: absolute;
+      top: 12px;
+      right: 15px;
+      background: none;
+      border: none;
+      color: #94a3b8;
+      font-size: 20px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .modal-title {
+      font-size: 20px;
+      font-weight: bold;
+      margin-bottom: 14px;
+      color: #38bdf8;
+    }
+    .section-label {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-bottom: 8px;
+      font-weight: bold;
+    }
+    .viewer-btns {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .btn-char {
+      flex: 1;
+      padding: 12px;
+      font-size: 16px;
+      font-weight: bold;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      color: #fff;
+    }
+    .btn-tannong { background: #475569; border: 2px solid #94a3b8; }
+    .btn-chotnong { background: #d97706; border: 2px solid #fbbf24; }
+    .btn-char:active { transform: scale(0.95); }
+
+    .divider {
+      height: 1px;
+      background: #334155;
+      margin: 14px 0;
+    }
+
+    .pw-group {
+      display: flex;
+      gap: 8px;
+    }
+    .pw-input {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #64748b;
+      background: #0f172a;
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+      user-select: text;
+    }
+    .btn-boss {
+      padding: 10px 16px;
+      background: linear-gradient(135deg, #ec4899, #be185d);
+      color: #fff;
+      font-weight: bold;
+      font-size: 14px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-boss:active { transform: scale(0.95); }
+    .error-msg {
+      color: #f87171;
+      font-size: 12px;
+      margin-top: 6px;
+      display: none;
+    }
   </style>
 </head>
 <body>
@@ -121,14 +222,66 @@
     <h1>양래 아레나💥</h1>
     
     <div class="btn-group">
-      <button class="btn-start" onclick="alert('게임 스테이지를 준비 중입니다! 곧 오픈됩니다 🔥')">⚔️ 게임 입장하기</button>
+      <button class="btn-start" onclick="openJoinModal()">⚔️ 게임 입장하기</button>
       <button class="btn-fs" id="fsBtn" onclick="toggleFullScreen()">🖥️ 전체화면 전환</button>
     </div>
   </div>
 
   <p class="guide">아이폰은 하단 공유 버튼 → '홈 화면에 추가' 시 주소창 없는 전체화면으로 실행됩니다.</p>
 
+  <!-- 게임 입장 선택 팝업창 -->
+  <div class="modal-bg" id="joinModal">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeJoinModal()">✕</button>
+      <div class="modal-title">🎮 아레나 입장하기</div>
+
+      <div class="section-label">시청자 참가 (캐릭터 선택)</div>
+      <div class="viewer-btns">
+        <button class="btn-char btn-tannong" onclick="enterGame('탄농이')">🌱 탄농이</button>
+        <button class="btn-char btn-chotnong" onclick="enterGame('촛농이')">🕯️ 촛농이</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="section-label">👑 방장 전용 입장 (양래 고정)</div>
+      <div class="pw-group">
+        <input type="password" id="bossPwInput" class="pw-input" placeholder="패스워드 입력">
+        <button class="btn-boss" onclick="checkBossPw()">양래 입장</button>
+      </div>
+      <div class="error-msg" id="pwError">패스워드가 틀렸습니다!</div>
+    </div>
+  </div>
+
   <script>
+    // ★ 방장 패스워드를 바꾸고 싶으면 아래 "1234" 부분을 원하는 글자/숫자로 수정하세요!
+    const BOSS_PW = "1234";
+
+    function openJoinModal() {
+      document.getElementById('joinModal').style.display = 'flex';
+      document.getElementById('pwError').style.display = 'none';
+      document.getElementById('bossPwInput').value = '';
+    }
+
+    function closeJoinModal() {
+      document.getElementById('joinModal').style.display = 'none';
+    }
+
+    function checkBossPw() {
+      const input = document.getElementById('bossPwInput').value;
+      if (input === BOSS_PW) {
+        enterGame('양래');
+      } else {
+        document.getElementById('pwError').style.display = 'block';
+      }
+    }
+
+    function enterGame(characterName) {
+      closeJoinModal();
+      // 현재 선택한 캐릭터 정보를 브라우저에 저장 (다음 게임 화면에서 그대로 사용)
+      localStorage.setItem('playerRole', characterName);
+      alert(`[${characterName}] 캐릭터로 입장합니다! 🔥\n(다음 단계에서 실제 아레나 게임 화면과 연결됩니다)`);
+    }
+
     function toggleFullScreen() {
       const elem = document.documentElement;
       if (!document.fullscreenElement) {
