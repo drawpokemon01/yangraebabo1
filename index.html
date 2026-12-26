@@ -40,6 +40,7 @@ h1{font-size:clamp(30px,7vw,50px);font-weight:900;color:#fff;margin-bottom:16px;
 canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 
 
+
   .hud-left{position:fixed;top:12px;left:14px;display:flex;flex-direction:column;gap:6px;pointer-events:none;z-index:15}
 .pbadge{background:rgba(15,23,42,.85);border:2px solid #38bdf8;color:#fff;padding:6px 12px;border-radius:16px;font-size:13px;font-weight:bold;display:inline-block}
 .spec-banner{background:rgba(234,179,8,.92);color:#0f172a;padding:5px 12px;border-radius:12px;font-size:12px;font-weight:900;display:none}
@@ -74,7 +75,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 
 
 
-  <body>
+<body>
 <div id="titleScreen">
   <div class="overlay"></div>
   <div class="nick-box">
@@ -93,8 +94,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 </div>
 
 
-
-    <div id="modal">
+<div id="modal">
   <div class="mcard">
     <button class="mclose" onclick="closeM()">✕</button>
     <div style="font-size:19px;font-weight:bold;margin-bottom:12px;color:#38bdf8">🎮 아레나 입장하기</div>
@@ -118,7 +118,8 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 
 
 
-<div id="augModal">
+
+  <div id="augModal">
   <div class="aug-wrap">
     <div style="font-size:20px;font-weight:900;color:#facc15" id="augTitle">✨ 처치 보상! 증강을 1개 선택하세요</div>
     <div style="font-size:12px;color:#94a3b8;margin-top:4px" id="augSub">선택하는 동안 게임이 일시정지됩니다.</div>
@@ -156,6 +157,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 </div>
 
 
+
 <script>
 const PW="1231",myUid="u_"+Math.random().toString(36).slice(2,9);
 const DB_BASE=["https","://yangraebabo2-default-rtdb.","firebaseio",".com/"].join("");
@@ -164,7 +166,7 @@ async function dbGet(p){try{const r=await fetch(DB_BASE+p+".json");isConn=r.ok;r
 async function dbPut(p,d){try{const r=await fetch(DB_BASE+p+".json",{method:"PUT",body:JSON.stringify(d)});isConn=r.ok;}catch(e){isConn=false;}}
 async function dbPatch(p,d){try{const r=await fetch(DB_BASE+p+".json",{method:"PATCH",body:JSON.stringify(d)});isConn=r.ok;}catch(e){isConn=false;}}
 async function dbDel(p){try{await fetch(DB_BASE+p+".json",{method:"DELETE"});}catch(e){}}
-let myRole="탄농이",myNick="시청자",run=false,paused=false,targetKills=3,killCount=0,isSpectating=false,queueList=[],activeUid="",lastSync=0,lastPingTime=0;
+let myRole="탄농이",myNick="시청자",run=false,paused=false,targetKills=3,killCount=0,isSpectating=false,queueList=[],activeUid="",lastSync=0;
 const savedNick=localStorage.getItem('yangrae_nick');
 if(savedNick){document.getElementById('nickInput').value=savedNick;myNick=savedNick;}
 function saveNick(){const v=document.getElementById('nickInput').value.trim();localStorage.setItem('yangrae_nick',v);myNick=v||'시청자';}
@@ -175,10 +177,7 @@ const WEAPONS=[{id:"w1",name:"무기1",icon:"⚔️",color:"#38bdf8",range:110,i
 
 
 
-  
-    
-    
-    const AUG_POOL=[
+  const AUG_POOL=[
   {id:"heal3",icon:"💖",name:"체력 즉시 3회복",desc:"체력을 즉시 3칸 회복",apply:b=>{b.hp=Math.min(b.maxHp,b.hp+3);}},
   {id:"shield",icon:"🛡️",name:"1회 방어",desc:"다음 피격 1회 무효화",apply:b=>{b.shield+=1;}},
   {id:"doubleDmg",icon:"💥",name:"다음 공격만 2데미지",desc:"다음 적중 공격 2데미지 (1회성)",apply:b=>{b.doubleNext=true;}},
@@ -187,8 +186,8 @@ const WEAPONS=[{id:"w1",name:"무기1",icon:"⚔️",color:"#38bdf8",range:110,i
   {id:"imcha",icon:"🫵",name:"너 임차",desc:"다음 상대에게 즉시 1데미지 적립",apply:b=>{b.nextStartDmg+=1;}}
 ];
 let weapons=[],telegraph=null,spawnTimer=0,swingEffects=[],dashEffects=[],floatTexts=[],shakeTime=0,flashTime=0;
-let boss={name:"양래",x:80,y:300,tx:80,ty:300,hp:3,maxHp:5,weapon:null,weaponTimer:0,walk:0,tilt:0,bob:0,invul:0,face:0,dashTime:0,dashCool:0,dashAng:0,lockTime:0,pendingAtk:null,shield:0,doubleNext:false,missChance:0,nextStartDmg:0};
-let challenger={uid:"",name:"도전자 대기중",role:"탄농이",x:700,y:300,tx:700,ty:300,hp:3,maxHp:3,weapon:null,weaponTimer:0,walk:0,tilt:0,bob:0,invul:0,face:Math.PI,dashTime:0,dashCool:0,dashAng:Math.PI,lockTime:0,pendingAtk:null};
+let boss={name:"양래",x:80,y:300,hp:3,maxHp:5,weapon:null,weaponTimer:0,walk:0,tilt:0,bob:0,invul:0,face:0,dashTime:0,dashCool:0,dashAng:0,lockTime:0,pendingAtk:null,shield:0,doubleNext:false,missChance:0,nextStartDmg:0};
+let challenger={uid:"",name:"도전자 대기중",role:"탄농이",x:700,y:300,hp:3,maxHp:3,weapon:null,weaponTimer:0,walk:0,tilt:0,bob:0,invul:0,face:Math.PI,dashTime:0,dashCool:0,dashAng:Math.PI,lockTime:0,pendingAtk:null};
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),atkBtn=document.getElementById('atkBtn'),dashBtn=document.getElementById('dashBtn'),hitFlash=document.getElementById('hitFlash');
 let W=window.innerWidth,H=window.innerHeight,jx=0,jy=0,joyId=null,lastTime=0;
 const keys={};
@@ -239,108 +238,65 @@ function openAugSelect(){
   choices.forEach(c=>{const d=document.createElement('div');d.className='aug-card';d.innerHTML='<div style="font-size:32px">'+c.icon+'</div><div style="font-size:14px;font-weight:900;color:#38bdf8">'+c.name+'</div><div style="font-size:11px;color:#cbd5e1">'+c.desc+'</div>';d.onclick=()=>pickAug(c);wrap.appendChild(d);});
   document.getElementById('augModal').style.display='flex';
 }
-function pickAug(aug){aug.apply(boss);document.getElementById('augModal').style.display='none';boss.x=80;boss.y=H/2;boss.tx=80;boss.ty=H/2;boss.invul=1.0;boss.dashTime=0;boss.lockTime=0;boss.pendingAtk=null;renderAugTags();paused=false;dbPatch("room",{paused:false});pullNextFromQueue();}
+function pickAug(aug){aug.apply(boss);document.getElementById('augModal').style.display='none';boss.x=80;boss.y=H/2;boss.invul=1.0;boss.dashTime=0;boss.lockTime=0;boss.pendingAtk=null;renderAugTags();paused=false;dbPatch("room",{paused:false});pullNextFromQueue();}
 
-
-
-  function pullNextFromQueue(){
+  
+function pullNextFromQueue(){
   if(myRole!=="양래")return;
-  const now=Date.now();
-  queueList=queueList.filter(q=>now-(q.ping||q.ts||0)<5000);
-  if(queueList.length===0){activeUid="";dbPut("room/challenger",{uid:"",name:"도전자 대기중",role:"탄농이",nx:0.88,ny:0.5,hp:3,maxHp:3,wid:"",face:Math.PI,invul:0,ping:0});return;}
+  if(queueList.length===0){activeUid="";dbPut("room/challenger",{uid:"",name:"도전자 대기중",role:"탄농이",nx:0.88,ny:0.5,hp:3,maxHp:3,wid:"",face:Math.PI,invul:0});return;}
   const next=queueList[0];dbDel("queue/"+next.uid);let startHp=3;
   if(boss.nextStartDmg>0){startHp=Math.max(0,3-boss.nextStartDmg);addFloatText(W-90,H/2-40,'🫵 너 임차! -'+boss.nextStartDmg,'#facc15');boss.nextStartDmg=0;renderAugTags();}
-  activeUid=next.uid;challenger={uid:next.uid,name:next.name,role:next.role,x:W-80,y:H/2,tx:W-80,ty:H/2,hp:startHp,maxHp:3,weapon:null,weaponTimer:0,walk:0,tilt:0,bob:0,invul:1.0,face:Math.PI,dashTime:0,dashCool:0,dashAng:Math.PI,lockTime:0,pendingAtk:null};
-  dbPut("room/challenger",{uid:next.uid,name:next.name,role:next.role,nx:0.88,ny:0.5,hp:startHp,maxHp:3,wid:"",face:Math.PI,invul:1.0,ping:now});
+  activeUid=next.uid;challenger={uid:next.uid,name:next.name,role:next.role,x:W-80,y:H/2,hp:startHp,maxHp:3,weapon:null,weaponTimer:0,walk:0,tilt:0,bob:0,invul:1.0,face:Math.PI,dashTime:0,dashCool:0,dashAng:Math.PI,lockTime:0,pendingAtk:null};
+  dbPut("room/challenger",{uid:next.uid,name:next.name,role:next.role,nx:0.88,ny:0.5,hp:startHp,maxHp:3,wid:"",face:Math.PI,invul:1.0});
   if(startHp<=0){killCount++;if(boss.hp<boss.maxHp)boss.hp+=1;updateHUD();if(killCount>=targetKills){endRoom(true);return;}setTimeout(()=>openAugSelect(),300);}
 }
 
 
 
-
   function startHost(){
-  saveNick();myRole="양래";closeM();resizeCanvas();targetKills=Math.max(1,parseInt(document.getElementById('goalIn').value)||3);killCount=0;paused=false;isSpectating=false;activeUid="";lastSentState="";
+  saveNick();myRole="양래";closeM();resizeCanvas();targetKills=Math.max(1,parseInt(document.getElementById('goalIn').value)||3);killCount=0;paused=false;isSpectating=false;activeUid="";
   document.getElementById('titleScreen').style.display='none';document.getElementById('resultModal').style.display='none';document.getElementById('augModal').style.display='none';document.getElementById('game').style.display='block';
-  boss={name:"양래",x:80,y:H/2,tx:80,ty:H/2,hp:3,maxHp:5,weapon:null,weaponTimer:0,walk:0,tilt:0,bob:0,invul:0,face:0,dashTime:0,dashCool:0,dashAng:0,lockTime:0,pendingAtk:null,shield:0,doubleNext:false,missChance:0,nextStartDmg:0};
+  boss={name:"양래",x:80,y:H/2,hp:3,maxHp:5,weapon:null,weaponTimer:0,walk:0,tilt:0,bob:0,invul:0,face:0,dashTime:0,dashCool:0,dashAng:0,lockTime:0,pendingAtk:null,shield:0,doubleNext:false,missChance:0,nextStartDmg:0};
   weapons=[];telegraph=null;spawnTimer=3.3;swingEffects=[];dashEffects=[];floatTexts=[];shakeTime=0;flashTime=0;hitFlash.style.opacity=0;jx=0;jy=0;knob.style.transform='translate(0px,0px)';
-  dbPut("room",{status:"playing",targetKills:targetKills,killCount:0,paused:false,boss:{nx:0.12,ny:0.5,hp:3,maxHp:5,wid:"",face:0,invul:0,shield:0,doubleNext:false,missChance:0,nextStartDmg:0,ping:Date.now()},challenger:{uid:"",name:"도전자 대기중",role:"탄농이",nx:0.88,ny:0.5,hp:3,maxHp:3,wid:"",face:Math.PI,invul:0,ping:0},weapons:[],telegraph:null,ev:null,pickIdx:-1});
-  renderAugTags();updateHUD();updateAtkUI();lastTime=performance.now();if(!run){run=true;requestAnimationFrame(loop);syncLoop();}
+  dbPut("room",{status:"playing",targetKills:targetKills,killCount:0,paused:false,boss:{nx:0.12,ny:0.5,hp:3,maxHp:5,wid:"",face:0,invul:0,shield:0,doubleNext:false,missChance:0,nextStartDmg:0},challenger:{uid:"",name:"도전자 대기중",role:"탄농이",nx:0.88,ny:0.5,hp:3,maxHp:3,wid:"",face:Math.PI,invul:0},weapons:[],telegraph:null,ev:null,pickIdx:-1});
+  renderAugTags();updateHUD();updateAtkUI();lastTime=performance.now();if(!run){run=true;requestAnimationFrame(loop);}
 }
 function joinViewer(r){
-  saveNick();myRole=r;closeM();resizeCanvas();isSpectating=true;paused=false;lastSentState="";
+  saveNick();myRole=r;closeM();resizeCanvas();isSpectating=true;paused=false;
   document.getElementById('titleScreen').style.display='none';document.getElementById('resultModal').style.display='none';document.getElementById('augModal').style.display='none';document.getElementById('game').style.display='block';
-  const now=Date.now();dbPut("queue/"+myUid,{uid:myUid,name:myNick,role:r,ts:now,ping:now});updateAtkUI();lastTime=performance.now();if(!run){run=true;requestAnimationFrame(loop);syncLoop();}
+  dbPut("queue/"+myUid,{uid:myUid,name:myNick,role:r,ts:Date.now()});updateAtkUI();lastTime=performance.now();if(!run){run=true;requestAnimationFrame(loop);}
 }
 
 
-
-
-  let lastEvId="",pingMs=0;
-async function syncLoop(){
+let lastEvId="";
+setInterval(async()=>{
   if(!run)return;
-  const t0=performance.now(),now=Date.now();
-  if(now-lastPingTime>1200){
-    lastPingTime=now;
-    if(myRole==="양래")dbPatch("room/boss",{ping:now});
-    else if(isSpectating)dbPatch("queue/"+myUid,{ping:now});
-    else dbPatch("room/challenger",{ping:now,invul:challenger.invul});
-  }
-  const all=await dbGet("");
-  pingMs=Math.round(performance.now()-t0);
-  updateHUD();
-  if(all){
-    const qData=all.queue;
-    queueList=qData?Object.values(qData).filter(q=>now-(q.ping||q.ts||0)<5000).sort((a,b)=>a.ts-b.ts):[];
-    renderQueue();
-    if(myRole==="양래"&&!paused&&(!activeUid||activeUid==="")&&queueList.length>0)pullNextFromQueue();
-    const d=all.room;
-    if(d){
-      targetKills=d.targetKills||3;killCount=d.killCount||0;
-      if(d.status==="win"||d.status==="lose"){showEnd(d.status==="win");return;}
-      if(d.ev&&d.ev.id!==lastEvId){lastEvId=d.ev.id;const ev=d.ev;if(ev.type==="swing")swingEffects.push({x:ev.nx*W,y:ev.ny*H,angle:ev.ang,color:ev.color,range:ev.range,timer:0.15});if(ev.type==="dash")dashEffects.push({x:ev.nx*W,y:ev.ny*H,timer:0.22});if(ev.type==="hit"){shakeTime=0.22;if((myRole==="양래"&&ev.target==="boss")||(myRole!=="양래"&&!isSpectating&&ev.target==="challenger"))flashTime=0.28;if(ev.txt)addFloatText(ev.nx*W,ev.ny*H-40,ev.txt,ev.color||"#facc15");}}
-      if(myRole!=="양래"){
-        if(d.boss&&d.boss.ping&&now-d.boss.ping>5000){alert('👑 방장(양래)이 퇴장하여 게임이 종료되었습니다.');exitG();return;}
-        paused=!!d.paused;document.getElementById('augTitle').innerText='👑 양래가 증강을 선택 중입니다...';document.getElementById('augSub').innerText='잠시 후 다음 라운드가 시작됩니다!';document.getElementById('augModal').style.display=paused?'flex':'none';
-        if(d.boss){boss.tx=d.boss.nx*W;boss.ty=d.boss.ny*H;if(Math.hypot(boss.x-boss.tx,boss.y-boss.ty)>180){boss.x=boss.tx;boss.y=boss.ty;}boss.hp=d.boss.hp;boss.maxHp=d.boss.maxHp;boss.face=d.boss.face;boss.invul=Math.max(0,d.boss.invul||0);boss.weapon=wById(d.boss.wid);boss.shield=d.boss.shield||0;boss.doubleNext=!!d.boss.doubleNext;boss.missChance=d.boss.missChance||0;boss.nextStartDmg=d.boss.nextStartDmg||0;renderAugTags();}
-        weapons=(d.weapons||[]).map(w=>({x:w.nx*W,y:w.ny*H,type:wById(w.id),bob:0}));telegraph=d.telegraph?{x:d.telegraph.nx*W,y:d.telegraph.ny*H,type:wById(d.telegraph.id)}:null;
-        const c=d.challenger;
-        if(c){
-          const wasActive=!isSpectating,nowActive=(c.uid===myUid);
-          isSpectating=!nowActive;
-          if(wasActive&&isSpectating){alert('💀 탈락했습니다! 로비로 돌아갑니다.');exitG();return;}
-          if(!wasActive&&nowActive){challenger.uid=myUid;challenger.name=myNick;challenger.role=myRole;challenger.x=W-80;challenger.y=H/2;challenger.tx=W-80;challenger.ty=H/2;challenger.hp=c.hp;challenger.maxHp=c.maxHp;challenger.weapon=null;challenger.weaponTimer=0;challenger.invul=1.0;}
-          else if(isSpectating){if(challenger.uid!==c.uid){challenger.x=c.nx*W;challenger.y=c.ny*H;}challenger.uid=c.uid;challenger.name=c.name;challenger.role=c.role;challenger.tx=c.nx*W;challenger.ty=c.ny*H;challenger.hp=c.hp;challenger.maxHp=c.maxHp;challenger.weapon=wById(c.wid);challenger.invul=Math.max(0,c.invul||0);}
-          else{challenger.uid=myUid;challenger.hp=c.hp;}
-        }
-        updateAtkUI();
-      }else{
-        if(d.pickIdx!==undefined&&d.pickIdx>=0&&weapons[d.pickIdx]){weapons.splice(d.pickIdx,1);dbPatch("room",{pickIdx:-1,weapons:weapons.map(w=>({nx:w.x/W,ny:w.y/H,id:w.type.id}))});}
-        if(d.challenger&&d.challenger.uid===activeUid){
-          const c=d.challenger;
-          if(c.ping&&now-c.ping>4000){activeUid="";challenger.uid="";pullNextFromQueue();return;}
-          challenger.tx=c.nx*W;challenger.ty=c.ny*H;if(Math.hypot(challenger.x-challenger.tx,challenger.y-challenger.ty)>180){challenger.x=challenger.tx;challenger.y=challenger.ty;}
-          challenger.face=c.face;challenger.weapon=wById(c.wid);challenger.invul=Math.max(0,c.invul||0);
-        }
-      }
-    }
-  }
-  if(run)setTimeout(syncLoop,45);
-}
+  const qData=await dbGet("queue");queueList=qData?Object.values(qData).sort((a,b)=>a.ts-b.ts):[];renderQueue();
+  if(myRole==="양래"&&!paused&&(!activeUid||activeUid==="")&&queueList.length>0)pullNextFromQueue();
+  const d=await dbGet("room");updateHUD();if(!d)return;
+  targetKills=d.targetKills||3;killCount=d.killCount||0;
+  if(d.status==="win"||d.status==="lose"){showEnd(d.status==="win");return;}
+  if(d.ev&&d.ev.id!==lastEvId){lastEvId=d.ev.id;const ev=d.ev;if(ev.type==="swing")swingEffects.push({x:ev.nxW,y:ev.nyH,angle:ev.ang,color:ev.color,range:ev.range,timer:0.15});if(ev.type==="dash")dashEffects.push({x:ev.nxW,y:ev.nyH,timer:0.22});if(ev.type==="hit"){shakeTime=0.22;if((myRole==="양래"&&ev.target==="boss")||(myRole!=="양래"&&!isSpectating&&ev.target==="challenger"))flashTime=0.28;if(ev.txt)addFloatText(ev.nxW,ev.nyH-40,ev.txt,ev.color||"#facc15");}}
+  if(myRole!=="양래"){
+    paused=!!d.paused;document.getElementById('augTitle').innerText='👑 양래가 증강을 선택 중입니다...';document.getElementById('augSub').innerText='잠시 후 다음 라운드가 시작됩니다!';document.getElementById('augModal').style.display=paused?'flex':'none';
+    if(d.boss){boss.x=d.boss.nxW;boss.y=d.boss.nyH;boss.hp=d.boss.hp;boss.maxHp=d.boss.maxHp;boss.face=d.boss.face;boss.invul=d.boss.invul;boss.weapon=wById(d.boss.wid);boss.shield=d.boss.shield||0;boss.doubleNext=!!d.boss.doubleNext;boss.missChance=d.boss.missChance||0;boss.nextStartDmg=d.boss.nextStartDmg||0;renderAugTags();}
+    weapons=(d.weapons||[]).map(w=>({x:w.nxW,y:w.nyH,type:wById(w.id),bob:0}));telegraph=d.telegraph?{x:d.telegraph.nxW,y:d.telegraph.nyH,type:wById(d.telegraph.id)}:null;
+    const c=d.challenger;if(c){const wasActive=!isSpectating;isSpectating=(c.uid!==myUid);if(wasActive&&isSpectating){alert('💀 탈락했습니다! 로비로 돌아갑니다.');exitG();return;}if(!wasActive&&!isSpectating){challenger.x=W-80;challenger.y=H/2;challenger.hp=c.hp;challenger.maxHp=c.maxHp;challenger.weapon=null;challenger.weaponTimer=0;challenger.invul=1.0;}else if(isSpectating){challenger.uid=c.uid;challenger.name=c.name;challenger.role=c.role;challenger.x=c.nxW;challenger.y=c.nyH;challenger.hp=c.hp;challenger.maxHp=c.maxHp;challenger.weapon=wById(c.wid);challenger.invul=c.invul;}else{challenger.hp=c.hp;}}
+    updateAtkUI();
+  }else{if(d.pickIdx!==undefined&&d.pickIdx>=0&&weapons[d.pickIdx]){weapons.splice(d.pickIdx,1);dbPatch("room",{pickIdx:-1,weapons:weapons.map(w=>({nx:w.x/W,ny:w.y/H,id:w.type.id}))});}if(d.challenger&&d.challenger.uid===activeUid){const c=d.challenger;challenger.x=c.nxW;challenger.y=c.nyH;challenger.face=c.face;challenger.weapon=wById(c.wid);}}
+},110);
 
 
 
 
   function pushEv(obj){const id="e_"+Date.now()+"_"+Math.random().toString(36).slice(2,5);lastEvId=id;dbPut("room/ev",{...obj,id:id});}
-function updateHUD(){const dot=isConn?(pingMs<180?'🟢 ':'🟡 '):'🔴 ';document.getElementById('rtxt').innerText=dot+'처치: '+killCount+' / '+targetKills+'명 ('+pingMs+'ms)';document.getElementById('specBanner').style.display=isSpectating?'block':'none';}
+function updateHUD(){document.getElementById('rtxt').innerText=(isConn?'🟢 ':'🔴 ')+'처치: '+killCount+' / '+targetKills+'명';document.getElementById('specBanner').style.display=isSpectating?'block':'none';}
 function endRoom(win){if(myRole==="양래")dbPatch("room",{status:win?"win":"lose"});showEnd(win);}
 function showEnd(win){run=false;paused=false;document.getElementById('augModal').style.display='none';document.getElementById('resTitle').innerText=win?'🎉 양래 최종 승리!':'💀 양래 패배!';document.getElementById('resDesc').innerText=win?('목표 시청자 '+targetKills+'명을 모두 물리쳤습니다!'):('목표 달성 실패! 양래가 잡은 시청자 수: '+killCount+'명');document.getElementById('resultModal').style.display='flex';}
-function cleanExit(){if(myRole==="양래")dbPatch("room",{status:"lose","boss/ping":0});else if(isSpectating)dbDel("queue/"+myUid);else dbPatch("room/challenger",{uid:"",ping:0});}
-function exitG(){cleanExit();run=false;paused=false;activeUid="";challenger.uid="";document.getElementById('game').style.display='none';document.getElementById('resultModal').style.display='none';document.getElementById('augModal').style.display='none';document.getElementById('titleScreen').style.display='flex';}
-window.addEventListener('beforeunload',()=>{if(run)cleanExit();});
+function exitG(){run=false;paused=false;dbDel("queue/"+myUid);document.getElementById('game').style.display='none';document.getElementById('resultModal').style.display='none';document.getElementById('augModal').style.display='none';document.getElementById('titleScreen').style.display='flex';}
 function triggerDash(ent){if(ent.dashCool>0||ent.dashTime>0||ent.lockTime>0||paused)return;ent.dashTime=0.16;ent.dashCool=2.5;ent.dashAng=ent.face;dashEffects.push({x:ent.x,y:ent.y,timer:0.22});pushEv({type:"dash",nx:ent.x/W,ny:ent.y/H});}
 function doDash(e){if(e){e.preventDefault();e.stopPropagation();}if(!run||isSpectating||paused)return;triggerDash(myRole==="양래"?boss:challenger);}
 function startSwing(attacker,defender){if(!attacker.weapon||attacker.pendingAtk||attacker.lockTime>0||paused)return;const ang=attacker.face!==undefined?attacker.face:Math.atan2(defender.y-attacker.y,defender.x-attacker.x);attacker.pendingAtk={timer:0.3,angle:ang,weapon:attacker.weapon,target:defender,range:attacker.weapon.range};attacker.weapon=null;attacker.weaponTimer=0;updateAtkUI();}
-
 
 
 
@@ -363,64 +319,48 @@ window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 
 
 
-
-  const joy=document.getElementById('joy'),knob=document.getElementById('knob');
+const joy=document.getElementById('joy'),knob=document.getElementById('knob');
 joy.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();if(joyId===null&&!paused){const t=e.changedTouches[0];joyId=t.identifier;moveJ(t);}},{passive:false});
 joy.addEventListener('touchmove',e=>{e.preventDefault();e.stopPropagation();for(let i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===joyId&&!paused){moveJ(e.changedTouches[i]);break;}}},{passive:false});
 function resetJ(e){for(let i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===joyId){joyId=null;jx=0;jy=0;knob.style.transform='translate(0px,0px)';break;}}}
 joy.addEventListener('touchend',resetJ);joy.addEventListener('touchcancel',resetJ);
-function moveJ(t){const r=joy.getBoundingClientRect();const cx=r.left+r.width/2,cy=r.top+r.height/2,maxR=r.width*0.35;let dx=t.clientX-cx,dy=t.clientY-cy;const d=Math.hypot(dx,dy);if(d>maxR){dx=(dx/d)*maxR;dy=(dy/d)*maxR;}knob.style.transform='translate('+dx+'px,'+dy+'px)';jx=dx/maxR;jy=dy/maxR;}
+function moveJ(t){const r=joy.getBoundingClientRect();const cx=r.left+r.width/2,cy=r.top+r.height/2,maxR=r.width*0.35;let dx=t.clientX-cx,dy=t.clientY-cy;const d=Math.hypot(dx,dy);if(d>maxR){dx=(dx/d)maxR;dy=(dy/d)maxR;}knob.style.transform='translate('+dx+'px,'+dy+'px)';jx=dx/maxR;jy=dy/maxR;}
 function moveEnt(ent,vx,vy,dt){
-  if(ent.invul>0)ent.invul=Math.max(0,ent.invul-dt);if(ent.dashCool>0)ent.dashCool=Math.max(0,ent.dashCool-dt);
+  if(ent.invul>0)ent.invul-=dt;if(ent.dashCool>0)ent.dashCool=Math.max(0,ent.dashCool-dt);
   if(ent.weapon){ent.weaponTimer-=dt;if(ent.weaponTimer<=0){ent.weapon=null;ent.weaponTimer=0;updateAtkUI();}}
   if(ent.pendingAtk){ent.pendingAtk.timer-=dt;if(ent.pendingAtk.timer<=0){const done=ent.pendingAtk;ent.pendingAtk=null;resolveHit(ent,done);}}
-  if(ent.lockTime>0){ent.lockTime=Math.max(0,ent.lockTime-dt);ent.walk=0;ent.tilt*=0.7;ent.bob*=0.7;return;}
-  const baseSpd=Math.max(2.4,Math.min(W,H)*0.0045);
-  if(ent.dashTime>0){ent.dashTime-=dt;ent.x=Math.max(45,Math.min(W-45,ent.x+Math.cos(ent.dashAng)*baseSpd*3.2));ent.y=Math.max(55,Math.min(H-45,ent.y+Math.sin(ent.dashAng)*baseSpd*3.2));ent.walk+=0.45;ent.tilt=Math.sin(ent.walk)*0.22;ent.bob=6;}
-  else{const l=Math.hypot(vx,vy);if(l>0.05){if(l>1){vx/=l;vy/=l;}ent.face=Math.atan2(vy,vx);ent.x=Math.max(45,Math.min(W-45,ent.x+vx*baseSpd));ent.y=Math.max(55,Math.min(H-45,ent.y+vy*baseSpd));ent.walk+=0.2;ent.tilt=Math.sin(ent.walk)*0.16;ent.bob=Math.abs(Math.sin(ent.walk))*4;}else{ent.walk=0;ent.tilt*=0.7;ent.bob*=0.7;}}
+  if(ent.lockTime>0){ent.lockTime=Math.max(0,ent.lockTime-dt);ent.walk=0;ent.tilt=0.7;ent.bob=0.7;return;}
+  const baseSpd=Math.max(2.4,Math.min(W,H)0.0045);
+  if(ent.dashTime>0){ent.dashTime-=dt;ent.x=Math.max(45,Math.min(W-45,ent.x+Math.cos(ent.dashAng)baseSpd3.2));ent.y=Math.max(55,Math.min(H-45,ent.y+Math.sin(ent.dashAng)baseSpd3.2));ent.walk+=0.45;ent.tilt=Math.sin(ent.walk)0.22;ent.bob=6;}
+  else{const l=Math.hypot(vx,vy);if(l>0.05){if(l>1){vx/=l;vy/=l;}ent.face=Math.atan2(vy,vx);ent.x=Math.max(45,Math.min(W-45,ent.x+vxbaseSpd));ent.y=Math.max(55,Math.min(H-45,ent.y+vybaseSpd));ent.walk+=0.2;ent.tilt=Math.sin(ent.walk)0.16;ent.bob=Math.abs(Math.sin(ent.walk))4;}else{ent.walk=0;ent.tilt=0.7;ent.bob=0.7;}}
   if(!ent.weapon&&!ent.pendingAtk){for(let i=weapons.length-1;i>=0;i--){if(Math.hypot(ent.x-weapons[i].x,ent.y-weapons[i].y)<46){ent.weapon=weapons[i].type;ent.weaponTimer=4.0;weapons.splice(i,1);if(myRole==="양래")dbPatch("room",{weapons:weapons.map(w=>({nx:w.x/W,ny:w.y/H,id:w.type.id}))});else dbPatch("room",{pickIdx:i});updateAtkUI();break;}}}
 }
 
 
-
-
-
-  function drawWeaponVisual(wType,x,y,size){if(!wType)return;const wi=wType.img;if(wi&&!wi.failed&&wi.complete&&wi.naturalWidth>0){const r=wi.naturalWidth/wi.naturalHeight,h=size,w=h*r;ctx.drawImage(wi,x-w/2,y-h/2,w,h);}else{ctx.font=Math.round(size*0.7)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(wType.icon,x,y+2);}}
+function drawWeaponVisual(wType,x,y,size){if(!wType)return;const wi=wType.img;if(wi&&!wi.failed&&wi.complete&&wi.naturalWidth>0){const r=wi.naturalWidth/wi.naturalHeight,h=size,w=hr;ctx.drawImage(wi,x-w/2,y-h/2,w,h);}else{ctx.font=Math.round(size0.7)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(wType.icon,x,y+2);}}
 function drawEnt(ent,imgKey){
-  if(ent.pendingAtk){const p=1-(ent.pendingAtk.timer/0.3);ctx.save();ctx.translate(ent.x,ent.y);ctx.rotate(ent.face);ctx.fillStyle='rgba(255,255,255,0.22)';ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,ent.pendingAtk.range*p,-0.85,0.85);ctx.closePath();ctx.fill();ctx.strokeStyle=ent.pendingAtk.weapon.color;ctx.lineWidth=2;ctx.stroke();ctx.restore();}
-  const charH=Math.max(62,Math.min(W,H)*0.13);if(ent===boss&&boss.shield>0){ctx.save();ctx.strokeStyle='rgba(56,189,248,0.85)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(ent.x,ent.y-charH*0.15,charH*0.52,0,Math.PI*2);ctx.stroke();ctx.restore();}
-  ctx.save();if(ent.dashTime>0)ctx.globalAlpha=0.75;else if(ent.invul>0&&Math.floor(ent.invul*16)%2===0)ctx.globalAlpha=0.5;ctx.translate(ent.x,ent.y+charH*0.35-ent.bob);ctx.rotate(ent.tilt);
-  const im=imgs[imgKey];if(im&&!im.failed&&im.complete&&im.naturalWidth>0){const r=im.naturalWidth/im.naturalHeight,w=charH*r;ctx.drawImage(im,-w/2,-charH,w,charH);}else{ctx.fillStyle=imgKey==='양래'?'#ec4899':(imgKey==='촛농이'?'#f59e0b':'#38bdf8');ctx.beginPath();ctx.arc(0,-charH*0.4,charH*0.35,0,Math.PI*2);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke();}
-  const showW=ent.weapon||(ent.pendingAtk&&ent.pendingAtk.weapon);if(showW)drawWeaponVisual(showW,charH*0.42,-charH*0.42,38);ctx.restore();
-  let hearts='';for(let i=0;i<ent.hp;i++)hearts+='❤️';for(let i=ent.hp;i<ent.maxHp;i++)hearts+='🖤';ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText(hearts,ent.x,ent.y-charH*0.85);
-  ctx.font='bold 14px sans-serif';ctx.fillStyle='rgba(0,0,0,0.65)';ctx.fillRect(ent.x-44,ent.y-charH*0.72-14,88,20);ctx.fillStyle=imgKey==='양래'?'#fda4af':'#fff';ctx.fillText(ent.name,ent.x,ent.y-charH*0.72);
-}
-let lastSentState="";
-function smoothRemote(ent,dt){
-  if(ent.invul>0)ent.invul=Math.max(0,ent.invul-dt);
-  const dx=ent.tx-ent.x,dy=ent.ty-ent.y,dist=Math.hypot(dx,dy);
-  if(dist>1.0){const f=Math.min(1,dt*18);ent.x+=dx*f;ent.y+=dy*f;ent.walk+=0.22;ent.tilt=Math.sin(ent.walk)*0.16;ent.bob=Math.abs(Math.sin(ent.walk))*4;}
-  else{ent.x=ent.tx;ent.y=ent.ty;ent.walk=0;ent.tilt*=0.7;ent.bob*=0.7;}
+  if(ent.pendingAtk){const p=1-(ent.pendingAtk.timer/0.3);ctx.save();ctx.translate(ent.x,ent.y);ctx.rotate(ent.face);ctx.fillStyle='rgba(255,255,255,0.22)';ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,ent.pendingAtk.rangep,-0.85,0.85);ctx.closePath();ctx.fill();ctx.strokeStyle=ent.pendingAtk.weapon.color;ctx.lineWidth=2;ctx.stroke();ctx.restore();}
+  const charH=Math.max(62,Math.min(W,H)0.13);if(ent===boss&&boss.shield>0){ctx.save();ctx.strokeStyle='rgba(56,189,248,0.85)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(ent.x,ent.y-charH0.15,charH0.52,0,Math.PI2);ctx.stroke();ctx.restore();}
+  ctx.save();if(ent.dashTime>0)ctx.globalAlpha=0.75;else if(ent.invul>0&&Math.floor(ent.invul16)%2===0)ctx.globalAlpha=0.5;ctx.translate(ent.x,ent.y+charH0.35-ent.bob);ctx.rotate(ent.tilt);
+  const im=imgs[imgKey];if(im&&!im.failed&&im.complete&&im.naturalWidth>0){const r=im.naturalWidth/im.naturalHeight,w=charHr;ctx.drawImage(im,-w/2,-charH,w,charH);}else{ctx.fillStyle=imgKey==='양래'?'#ec4899':(imgKey==='촛농이'?'#f59e0b':'#38bdf8');ctx.beginPath();ctx.arc(0,-charH0.4,charH0.35,0,Math.PI2);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke();}
+  const showW=ent.weapon||(ent.pendingAtk&&ent.pendingAtk.weapon);if(showW)drawWeaponVisual(showW,charH0.42,-charH0.42,38);ctx.restore();
+  let hearts='';for(let i=0;i<ent.hp;i++)hearts+='❤️';for(let i=ent.hp;i<ent.maxHp;i++)hearts+='🖤';ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText(hearts,ent.x,ent.y-charH0.85);
+  ctx.font='bold 14px sans-serif';ctx.fillStyle='rgba(0,0,0,0.65)';ctx.fillRect(ent.x-44,ent.y-charH0.72-14,88,20);ctx.fillStyle=imgKey==='양래'?'#fda4af':'#fff';ctx.fillText(ent.name,ent.x,ent.y-charH0.72);
 }
 function loop(now){
   if(!run)return;if(paused){lastTime=now;requestAnimationFrame(loop);return;}
   const dt=Math.min(0.1,(now-lastTime)/1000||0.016);lastTime=now;if(shakeTime>0)shakeTime=Math.max(0,shakeTime-dt);if(flashTime>0){flashTime=Math.max(0,flashTime-dt);hitFlash.style.opacity=(flashTime/0.28).toFixed(2);}else hitFlash.style.opacity=0;
   let vx=jx,vy=jy;if(keys['arrowleft']||keys['a'])vx-=1;if(keys['arrowright']||keys['d'])vx+=1;if(keys['arrowup']||keys['w'])vy-=1;if(keys['arrowdown']||keys['s'])vy+=1;
   if(myRole==="양래"){
-    spawnTimer+=dt;if(spawnTimer>=3.5&&!telegraph&&weapons.length<4){const wType=WEAPONS[Math.floor(Math.random()*WEAPONS.length)];telegraph={x:130+Math.random()*(W-260),y:95+Math.random()*(H-190),type:wType};dbPatch("room",{telegraph:{nx:telegraph.x/W,ny:telegraph.y/H,id:wType.id}});}
+    spawnTimer+=dt;if(spawnTimer>=3.5&&!telegraph&&weapons.length<4){const wType=WEAPONS[Math.floor(Math.random()WEAPONS.length)];telegraph={x:130+Math.random()(W-260),y:95+Math.random()(H-190),type:wType};dbPatch("room",{telegraph:{nx:telegraph.x/W,ny:telegraph.y/H,id:wType.id}});}
     if(spawnTimer>=5.0){if(telegraph){weapons.push({x:telegraph.x,y:telegraph.y,type:telegraph.type,bob:0});telegraph=null;dbPatch("room",{telegraph:null,weapons:weapons.map(w=>({nx:w.x/W,ny:w.y/H,id:w.type.id}))});}spawnTimer=0;}
-    moveEnt(boss,vx,vy,dt);if(challenger.uid)smoothRemote(challenger,dt);
-    if(now-lastSync>50){const st=Math.round(boss.x)+","+Math.round(boss.y)+","+(boss.weapon?boss.weapon.id:"")+","+boss.hp;if(st!==lastSentState){lastSentState=st;lastSync=now;dbPatch("room/boss",{nx:boss.x/W,ny:boss.y/H,hp:boss.hp,maxHp:boss.maxHp,wid:boss.weapon?boss.weapon.id:"",face:boss.face,invul:boss.invul,shield:boss.shield,doubleNext:boss.doubleNext,missChance:boss.missChance,nextStartDmg:boss.nextStartDmg});}}
-  }else{
-    smoothRemote(boss,dt);
-    if(!isSpectating){moveEnt(challenger,vx,vy,dt);if(now-lastSync>50){const st=Math.round(challenger.x)+","+Math.round(challenger.y)+","+(challenger.weapon?challenger.weapon.id:"");if(st!==lastSentState){lastSentState=st;lastSync=now;dbPatch("room/challenger",{nx:challenger.x/W,ny:challenger.y/H,face:challenger.face,wid:challenger.weapon?challenger.weapon.id:"",invul:challenger.invul});}}}
-    else if(challenger.uid){smoothRemote(challenger,dt);}
-  }
-  updateAtkUI();ctx.save();ctx.clearRect(0,0,W,H);if(shakeTime>0){const mag=shakeTime*42;ctx.translate((Math.random()-0.5)*mag,(Math.random()-0.5)*mag);}
+    moveEnt(boss,vx,vy,dt);if(now-lastSync>85){lastSync=now;dbPatch("room/boss",{nx:boss.x/W,ny:boss.y/H,hp:boss.hp,maxHp:boss.maxHp,wid:boss.weapon?boss.weapon.id:"",face:boss.face,invul:boss.invul,shield:boss.shield,doubleNext:boss.doubleNext,missChance:boss.missChance,nextStartDmg:boss.nextStartDmg});}
+  }else if(!isSpectating){moveEnt(challenger,vx,vy,dt);if(now-lastSync>85){lastSync=now;dbPatch("room/challenger",{nx:challenger.x/W,ny:challenger.y/H,face:challenger.face,wid:challenger.weapon?challenger.weapon.id:""});}}
+  updateAtkUI();ctx.save();ctx.clearRect(0,0,W,H);if(shakeTime>0){const mag=shakeTime42;ctx.translate((Math.random()-0.5)mag,(Math.random()-0.5)mag);}
   if(bg.complete&&bg.naturalWidth>0)ctx.drawImage(bg,0,0,W,H);else{ctx.fillStyle='#065f46';ctx.fillRect(0,0,W,H);}
-  for(let i=dashEffects.length-1;i>=0;i--){const d=dashEffects[i];d.timer-=dt;ctx.strokeStyle='rgba(56,189,248,'+(d.timer*3.5)+')';ctx.lineWidth=3;ctx.beginPath();ctx.arc(d.x,d.y,32*(1.2-d.timer*3),0,Math.PI*2);ctx.stroke();if(d.timer<=0)dashEffects.splice(i,1);}
-  if(telegraph&&telegraph.type){const a=0.35+0.45*Math.abs(Math.sin(now*0.012));ctx.fillStyle='rgba(239,68,68,'+(a*0.45)+')';ctx.fillRect(telegraph.x-26,telegraph.y-26,52,52);ctx.lineWidth=3;ctx.strokeStyle='rgba(255,50,50,'+(a+0.2)+')';ctx.strokeRect(telegraph.x-26,telegraph.y-26,52,52);}
-  for(let i=0;i<weapons.length;i++){const w=weapons[i];if(!w.type)continue;w.bob+=dt*5;const wy=w.y+Math.sin(w.bob)*4;ctx.fillStyle='rgba(15,23,42,0.8)';ctx.beginPath();ctx.arc(w.x,wy,24,0,Math.PI*2);ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle=w.type.color;ctx.stroke();drawWeaponVisual(w.type,w.x,wy,36);}
+  for(let i=dashEffects.length-1;i>=0;i--){const d=dashEffects[i];d.timer-=dt;ctx.strokeStyle='rgba(56,189,248,'+(d.timer3.5)+')';ctx.lineWidth=3;ctx.beginPath();ctx.arc(d.x,d.y,32(1.2-d.timer3),0,Math.PI2);ctx.stroke();if(d.timer<=0)dashEffects.splice(i,1);}
+  if(telegraph&&telegraph.type){const a=0.35+0.45Math.abs(Math.sin(now0.012));ctx.fillStyle='rgba(239,68,68,'+(a0.45)+')';ctx.fillRect(telegraph.x-26,telegraph.y-26,52,52);ctx.lineWidth=3;ctx.strokeStyle='rgba(255,50,50,'+(a+0.2)+')';ctx.strokeRect(telegraph.x-26,telegraph.y-26,52,52);}
+  for(let i=0;i<weapons.length;i++){const w=weapons[i];if(!w.type)continue;w.bob+=dt5;const wy=w.y+Math.sin(w.bob)4;ctx.fillStyle='rgba(15,23,42,0.8)';ctx.beginPath();ctx.arc(w.x,wy,24,0,Math.PI2);ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle=w.type.color;ctx.stroke();drawWeaponVisual(w.type,w.x,wy,36);}
   for(let i=swingEffects.length-1;i>=0;i--){const s=swingEffects[i];s.timer-=dt;ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.angle);ctx.fillStyle=s.color+'66';ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,s.range,-0.85,0.85);ctx.closePath();ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=s.color;ctx.stroke();ctx.restore();if(s.timer<=0)swingEffects.splice(i,1);}
   drawEnt(boss,"양래");if(challenger.uid)drawEnt(challenger,challenger.role);
   for(let i=floatTexts.length-1;i>=0;i--){const f=floatTexts[i];f.timer-=dt;f.y-=dt*32;ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillStyle='rgba(0,0,0,0.75)';ctx.fillText(f.txt,f.x+1,f.y+1);ctx.fillStyle=f.color;ctx.fillText(f.txt,f.x,f.y);if(f.timer<=0)floatTexts.splice(i,1);}
@@ -431,6 +371,11 @@ function toggleFS(){const e=document.documentElement;if(!document.fullscreenElem
 </body>
 </html>
 
-  
 
+
+
+  
+  
+  
+  
   
