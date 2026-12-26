@@ -79,7 +79,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
   </div>
   <p class="guide">아이폰은 하단 공유 → '홈 화면에 추가' 시 주소창 없는 전체화면으로 실행됩니다.</p>
 </div>
-  <div id="modal">
+<div id="modal">
   <div class="mcard">
     <button class="mclose" onclick="closeM()">✕</button>
     <div style="font-size:19px;font-weight:bold;margin-bottom:12px;color:#38bdf8">🎮 아레나 입장하기</div>
@@ -114,7 +114,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
     <button class="btn1" style="width:100%" onclick="exitG()">🏠 로비로 돌아가기</button>
   </div>
 </div>
-<div id="game">
+  <div id="game">
   <div id="hitFlash"></div>
   <div class="hud-left">
     <div class="pbadge" id="rtxt">접속 중...</div>
@@ -148,6 +148,7 @@ const imgs={
   "탄농이":loadSmartImg(["tannong.png","Tannong.png","tannong.jpg","Tannong.jpg"]),
   "촛농이":loadSmartImg(["chotnong.png","Chotnong.png","chotnong.jpg","Chotnong.jpg"])
 };
+
 const WEAPONS=[
   {id:"w1",name:"무기1",icon:"⚔️",color:"#38bdf8",range:110,img:loadSmartImg(["weapon1.png","Weapon1.png","weapon1.jpg"])},
   {id:"w2",name:"무기2",icon:"🔨",color:"#facc15",range:110,img:loadSmartImg(["weapon2.png","Weapon2.png","weapon2.jpg"])},
@@ -273,54 +274,24 @@ function spawnNextChallenger(){
 function updateHUD(){document.getElementById('rtxt').innerText='👑 처치: '+killCount+' / '+targetKills+'명';document.getElementById('specBanner').style.display=isSpectating?'block':'none';}
 function showEnd(win){run=false;paused=false;document.getElementById('resTitle').innerText=win?'🎉 양래 최종 승리!':'💀 양래 패배!';document.getElementById('resDesc').innerText=win?('목표 시청자 '+targetKills+'명을 모두 물리쳤습니다!'):('목표 달성 실패! 양래가 잡은 시청자 수: '+killCount+'명');document.getElementById('resultModal').style.display='flex';}
 function exitG(){run=false;paused=false;document.getElementById('game').style.display='none';document.getElementById('resultModal').style.display='none';document.getElementById('augModal').style.display='none';document.getElementById('titleScreen').style.display='flex';}
-
-function triggerDash(ent){
-  if(ent.dashCool>0||ent.dashTime>0||ent.lockTime>0||paused)return;
-  ent.dashTime=0.16;ent.dashCool=2.5;ent.dashAng=ent.face;
-  dashEffects.push({x:ent.x,y:ent.y,timer:0.22});
-}
+function triggerDash(ent){if(ent.dashCool>0||ent.dashTime>0||ent.lockTime>0||paused)return;ent.dashTime=0.16;ent.dashCool=2.5;ent.dashAng=ent.face;dashEffects.push({x:ent.x,y:ent.y,timer:0.22});}
 function doDash(e){if(e){e.preventDefault();e.stopPropagation();}if(!run||isSpectating||paused)return;triggerDash(myRole==="양래"?boss:challenger);}
-function startSwing(attacker,defender){
-  if(!attacker.weapon||attacker.pendingAtk||attacker.lockTime>0||paused)return;
-  const ang=attacker.face!==undefined?attacker.face:Math.atan2(defender.y-attacker.y,defender.x-attacker.x);
-  attacker.pendingAtk={timer:0.3,angle:ang,weapon:attacker.weapon,target:defender,range:attacker.weapon.range};
-  attacker.weapon=null;attacker.weaponTimer=0;updateAtkUI();
-}
+function startSwing(attacker,defender){if(!attacker.weapon||attacker.pendingAtk||attacker.lockTime>0||paused)return;const ang=attacker.face!==undefined?attacker.face:Math.atan2(defender.y-attacker.y,defender.x-attacker.x);attacker.pendingAtk={timer:0.3,angle:ang,weapon:attacker.weapon,target:defender,range:attacker.weapon.range};attacker.weapon=null;attacker.weaponTimer=0;updateAtkUI();}
 function resolveHit(attacker,atk){
-  attacker.lockTime=0.1;
-  const defender=atk.target,ang=attacker.face!==undefined?attacker.face:atk.angle,wRange=atk.range;
+  attacker.lockTime=0.1;const defender=atk.target,ang=attacker.face!==undefined?attacker.face:atk.angle,wRange=atk.range;
   swingEffects.push({x:attacker.x,y:attacker.y,angle:ang,color:atk.weapon.color,range:wRange,timer:0.15});
-  const dist=Math.hypot(defender.x-attacker.x,defender.y-attacker.y);
-  const toDef=Math.atan2(defender.y-attacker.y,defender.x-attacker.x);
+  const dist=Math.hypot(defender.x-attacker.x,defender.y-attacker.y),toDef=Math.atan2(defender.y-attacker.y,defender.x-attacker.x);
   let diff=Math.abs(ang-toDef);if(diff>Math.PI)diff=Math.PI*2-diff;
   if(dist<=wRange&&diff<=0.85&&defender.invul<=0){
-    if(attacker===boss&&boss.missChance>0&&Math.random()<boss.missChance){
-      addFloatText(defender.x,defender.y-40,'🪵 도마 MISS!','#94a3b8');
-      return;
-    }
-    if(defender===boss&&boss.shield>0){
-      boss.shield-=1;defender.invul=0.5;renderAugTags();
-      addFloatText(boss.x,boss.y-40,'🛡️ 방어 성공!','#38bdf8');
-      return;
-    }
-    let dmg=1;
-    if(attacker===boss&&boss.doubleNext){
-      dmg=2;boss.doubleNext=false;renderAugTags();
-      addFloatText(defender.x,defender.y-45,'💥 2 데미지!','#facc15');
-    }
+    if(attacker===boss&&boss.missChance>0&&Math.random()<boss.missChance){addFloatText(defender.x,defender.y-40,'🪵 도마 MISS!','#94a3b8');return;}
+    if(defender===boss&&boss.shield>0){boss.shield-=1;defender.invul=0.5;renderAugTags();addFloatText(boss.x,boss.y-40,'🛡️ 방어 성공!','#38bdf8');return;}
+    let dmg=1;if(attacker===boss&&boss.doubleNext){dmg=2;boss.doubleNext=false;renderAugTags();addFloatText(defender.x,defender.y-45,'💥 2 데미지!','#facc15');}
     defender.hp=Math.max(0,defender.hp-dmg);defender.invul=0.5;
-    defender.x=Math.max(45,Math.min(W-45,defender.x+Math.cos(ang)*50));
-    defender.y=Math.max(55,Math.min(H-45,defender.y+Math.sin(ang)*50));
-    shakeTime=0.22;
-    const isMeHit=(myRole==="양래"&&defender===boss)||(myRole!=="양래"&&!isSpectating&&defender===challenger);
-    if(isMeHit)flashTime=0.28;
+    defender.x=Math.max(45,Math.min(W-45,defender.x+Math.cos(ang)*50));defender.y=Math.max(55,Math.min(H-45,defender.y+Math.sin(ang)*50));
+    shakeTime=0.22;const isMeHit=(myRole==="양래"&&defender===boss)||(myRole!=="양래"&&!isSpectating&&defender===challenger);if(isMeHit)flashTime=0.28;
   }
-  if(challenger.hp<=0){
-    killCount++;if(boss.hp<boss.maxHp)boss.hp+=1;updateHUD();
-    if(killCount>=targetKills){showEnd(true);return;}
-    if(myRole!=="양래"&&!challenger.isBot){alert('💀 탈락했습니다! 로비로 돌아갑니다.');exitG();return;}
-    openAugSelect();
-  }else if(boss.hp<=0){showEnd(false);}
+  if(challenger.hp<=0){killCount++;if(boss.hp<boss.maxHp)boss.hp+=1;updateHUD();if(killCount>=targetKills){showEnd(true);return;}if(myRole!=="양래"&&!challenger.isBot){alert('💀 탈락했습니다! 로비로 돌아갑니다.');exitG();return;}openAugSelect();}
+  else if(boss.hp<=0){showEnd(false);}
 }
 function swingWeapon(e){if(e){e.preventDefault();e.stopPropagation();}if(!run||isSpectating||paused)return;if(myRole==="양래")startSwing(boss,challenger);else startSwing(challenger,boss);}
 window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if(e.code==='Space')swingWeapon(e);if(e.key==='Shift')doDash(e);});
@@ -332,148 +303,72 @@ function resetJ(e){for(let i=0;i<e.changedTouches.length;i++){if(e.changedTouche
 joy.addEventListener('touchend',resetJ);joy.addEventListener('touchcancel',resetJ);
 function moveJ(t){const r=joy.getBoundingClientRect();const cx=r.left+r.width/2,cy=r.top+r.height/2,maxR=r.width*0.35;let dx=t.clientX-cx,dy=t.clientY-cy;const d=Math.hypot(dx,dy);if(d>maxR){dx=(dx/d)*maxR;dy=(dy/d)*maxR;}knob.style.transform='translate('+dx+'px,'+dy+'px)';jx=dx/maxR;jy=dy/maxR;}
 function moveEnt(ent,vx,vy,dt){
-  if(ent.invul>0)ent.invul-=dt;
-  if(ent.dashCool>0)ent.dashCool=Math.max(0,ent.dashCool-dt);
-  if(ent.weapon){
-    ent.weaponTimer-=dt;
-    if(ent.weaponTimer<=0){ent.weapon=null;ent.weaponTimer=0;updateAtkUI();}
-  }
-  if(ent.pendingAtk){
-    ent.pendingAtk.timer-=dt;
-    if(ent.pendingAtk.timer<=0){const done=ent.pendingAtk;ent.pendingAtk=null;resolveHit(ent,done);}
-  }
-  if(ent.lockTime>0){
-    ent.lockTime=Math.max(0,ent.lockTime-dt);
-    ent.walk=0;ent.tilt*=0.7;ent.bob*=0.7;
-    return;
-  }
+  if(ent.invul>0)ent.invul-=dt;if(ent.dashCool>0)ent.dashCool=Math.max(0,ent.dashCool-dt);
+  if(ent.weapon){ent.weaponTimer-=dt;if(ent.weaponTimer<=0){ent.weapon=null;ent.weaponTimer=0;updateAtkUI();}}
+  if(ent.pendingAtk){ent.pendingAtk.timer-=dt;if(ent.pendingAtk.timer<=0){const done=ent.pendingAtk;ent.pendingAtk=null;resolveHit(ent,done);}}
+  if(ent.lockTime>0){ent.lockTime=Math.max(0,ent.lockTime-dt);ent.walk=0;ent.tilt*=0.7;ent.bob*=0.7;return;}
   const baseSpd=Math.max(2.4,Math.min(W,H)*0.0045);
-  if(ent.dashTime>0){
-    ent.dashTime-=dt;
-    ent.x=Math.max(45,Math.min(W-45,ent.x+Math.cos(ent.dashAng)*baseSpd*3.2));
-    ent.y=Math.max(55,Math.min(H-45,ent.y+Math.sin(ent.dashAng)*baseSpd*3.2));
-    ent.walk+=0.45;ent.tilt=Math.sin(ent.walk)*0.22;ent.bob=6;
-  }else{
-    const l=Math.hypot(vx,vy);
-    if(l>0.05){
-      if(l>1){vx/=l;vy/=l;}
-      ent.face=Math.atan2(vy,vx);
-      ent.x=Math.max(45,Math.min(W-45,ent.x+vx*baseSpd));ent.y=Math.max(55,Math.min(H-45,ent.y+vy*baseSpd));
-      ent.walk+=0.2;ent.tilt=Math.sin(ent.walk)*0.16;ent.bob=Math.abs(Math.sin(ent.walk))*4;
-    }else{ent.walk=0;ent.tilt*=0.7;ent.bob*=0.7;}
-  }
-  if(!ent.weapon&&!ent.pendingAtk){
-    for(let i=weapons.length-1;i>=0;i--){
-      if(Math.hypot(ent.x-weapons[i].x,ent.y-weapons[i].y)<46){ent.weapon=weapons[i].type;ent.weaponTimer=4.0;weapons.splice(i,1);updateAtkUI();break;}
-    }
-  }
+  if(ent.dashTime>0){ent.dashTime-=dt;ent.x=Math.max(45,Math.min(W-45,ent.x+Math.cos(ent.dashAng)*baseSpd*3.2));ent.y=Math.max(55,Math.min(H-45,ent.y+Math.sin(ent.dashAng)*baseSpd*3.2));ent.walk+=0.45;ent.tilt=Math.sin(ent.walk)*0.22;ent.bob=6;}
+  else{const l=Math.hypot(vx,vy);if(l>0.05){if(l>1){vx/=l;vy/=l;}ent.face=Math.atan2(vy,vx);ent.x=Math.max(45,Math.min(W-45,ent.x+vx*baseSpd));ent.y=Math.max(55,Math.min(H-45,ent.y+vy*baseSpd));ent.walk+=0.2;ent.tilt=Math.sin(ent.walk)*0.16;ent.bob=Math.abs(Math.sin(ent.walk))*4;}else{ent.walk=0;ent.tilt*=0.7;ent.bob*=0.7;}}
+  if(!ent.weapon&&!ent.pendingAtk){for(let i=weapons.length-1;i>=0;i--){if(Math.hypot(ent.x-weapons[i].x,ent.y-weapons[i].y)<46){ent.weapon=weapons[i].type;ent.weaponTimer=4.0;weapons.splice(i,1);updateAtkUI();break;}}}
 }
 function runBotAI(bot,target,dt){
   bot.aiTimer-=dt;
-  if(bot.aiTimer<=0){
-    bot.aiTimer=0.35;
-    let goalX=target.x,goalY=target.y;
-    if(!bot.weapon&&!bot.pendingAtk&&weapons.length>0){goalX=weapons[0].x;goalY=weapons[0].y;}
-    else if(!bot.weapon&&!bot.pendingAtk&&telegraph){goalX=telegraph.x;goalY=telegraph.y;}
-    else if(bot.weapon||bot.pendingAtk){goalX=target.x;goalY=target.y;}
-    else{goalX=W/2+(Math.random()-0.5)*200;goalY=H/2+(Math.random()-0.5)*200;}
-    const ang=Math.atan2(goalY-bot.y,goalX-bot.x);
-    bot.aiVx=Math.cos(ang)*0.85;bot.aiVy=Math.sin(ang)*0.85;
-    if(Math.hypot(goalX-bot.x,goalY-bot.y)>180&&Math.random()<0.3)triggerDash(bot);
-  }
-  moveEnt(bot,bot.aiVx,bot.aiVy,dt);
-  if(bot.weapon&&!bot.pendingAtk&&Math.hypot(target.x-bot.x,target.y-bot.y)<=bot.weapon.range*0.9)startSwing(bot,target);
+  if(bot.aiTimer<=0){bot.aiTimer=0.35;let goalX=target.x,goalY=target.y;if(!bot.weapon&&!bot.pendingAtk&&weapons.length>0){goalX=weapons[0].x;goalY=weapons[0].y;}else if(!bot.weapon&&!bot.pendingAtk&&telegraph){goalX=telegraph.x;goalY=telegraph.y;}else if(bot.weapon||bot.pendingAtk){goalX=target.x;goalY=target.y;}else{goalX=W/2+(Math.random()-0.5)*200;goalY=H/2+(Math.random()-0.5)*200;}const ang=Math.atan2(goalY-bot.y,goalX-bot.x);bot.aiVx=Math.cos(ang)*0.85;bot.aiVy=Math.sin(ang)*0.85;if(Math.hypot(goalX-bot.x,goalY-bot.y)>180&&Math.random()<0.3)triggerDash(bot);}
+  moveEnt(bot,bot.aiVx,bot.aiVy,dt);if(bot.weapon&&!bot.pendingAtk&&Math.hypot(target.x-bot.x,target.y-bot.y)<=bot.weapon.range*0.9)startSwing(bot,target);
 }
-function drawWeaponVisual(wType,x,y,size){
-  const wi=wType.img;
-  if(wi&&!wi.failed&&wi.complete&&wi.naturalWidth>0){
-    const r=wi.naturalWidth/wi.naturalHeight,h=size,w=h*r;
-    ctx.drawImage(wi,x-w/2,y-h/2,w,h);
-  }else{
-    ctx.font=Math.round(size*0.7)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(wType.icon,x,y+2);
-  }
-}
+function drawWeaponVisual(wType,x,y,size){const wi=wType.img;if(wi&&!wi.failed&&wi.complete&&wi.naturalWidth>0){const r=wi.naturalWidth/wi.naturalHeight,h=size,w=h*r;ctx.drawImage(wi,x-w/2,y-h/2,w,h);}else{ctx.font=Math.round(size*0.7)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(wType.icon,x,y+2);}}
 function drawEnt(ent,imgKey){
-  if(ent.pendingAtk){
-    const p=1-(ent.pendingAtk.timer/0.3);
-    ctx.save();ctx.translate(ent.x,ent.y);ctx.rotate(ent.face);
-    ctx.fillStyle='rgba(255,255,255,0.22)';ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,ent.pendingAtk.range*p,-0.85,0.85);ctx.closePath();ctx.fill();
-    ctx.strokeStyle=ent.pendingAtk.weapon.color;ctx.lineWidth=2;ctx.stroke();ctx.restore();
-  }
+  if(ent.pendingAtk){const p=1-(ent.pendingAtk.timer/0.3);ctx.save();ctx.translate(ent.x,ent.y);ctx.rotate(ent.face);ctx.fillStyle='rgba(255,255,255,0.22)';ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,ent.pendingAtk.range*p,-0.85,0.85);ctx.closePath();ctx.fill();ctx.strokeStyle=ent.pendingAtk.weapon.color;ctx.lineWidth=2;ctx.stroke();ctx.restore();}
   const charH=Math.max(62,Math.min(W,H)*0.13);
-  if(ent===boss&&boss.shield>0){
-    ctx.save();ctx.strokeStyle='rgba(56,189,248,0.85)';ctx.lineWidth=3;
-    ctx.beginPath();ctx.arc(ent.x,ent.y-charH*0.15,charH*0.52,0,Math.PI*2);ctx.stroke();ctx.restore();
-  }
-  ctx.save();
-  if(ent.dashTime>0)ctx.globalAlpha=0.75;
-  else if(ent.invul>0&&Math.floor(ent.invul*16)%2===0)ctx.globalAlpha=0.5;
+  if(ent===boss&&boss.shield>0){ctx.save();ctx.strokeStyle='rgba(56,189,248,0.85)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(ent.x,ent.y-charH*0.15,charH*0.52,0,Math.PI*2);ctx.stroke();ctx.restore();}
+  ctx.save();if(ent.dashTime>0)ctx.globalAlpha=0.75;else if(ent.invul>0&&Math.floor(ent.invul*16)%2===0)ctx.globalAlpha=0.5;
   ctx.translate(ent.x,ent.y+charH*0.35-ent.bob);ctx.rotate(ent.tilt);
-  const im=imgs[imgKey];
-  if(im&&!im.failed&&im.complete&&im.naturalWidth>0){const r=im.naturalWidth/im.naturalHeight,w=charH*r;ctx.drawImage(im,-w/2,-charH,w,charH);}
-  else{ctx.fillStyle=imgKey==='양래'?'#ec4899':(imgKey==='촛농이'?'#f59e0b':'#38bdf8');ctx.beginPath();ctx.arc(0,-charH*0.4,charH*0.35,0,Math.PI*2);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke();}
-  const showW=ent.weapon||(ent.pendingAtk&&ent.pendingAtk.weapon);
-  if(showW)drawWeaponVisual(showW,charH*0.42,-charH*0.42,38);
-  ctx.restore();
+  const im=imgs[imgKey];if(im&&!im.failed&&im.complete&&im.naturalWidth>0){const r=im.naturalWidth/im.naturalHeight,w=charH*r;ctx.drawImage(im,-w/2,-charH,w,charH);}else{ctx.fillStyle=imgKey==='양래'?'#ec4899':(imgKey==='촛농이'?'#f59e0b':'#38bdf8');ctx.beginPath();ctx.arc(0,-charH*0.4,charH*0.35,0,Math.PI*2);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke();}
+  const showW=ent.weapon||(ent.pendingAtk&&ent.pendingAtk.weapon);if(showW)drawWeaponVisual(showW,charH*0.42,-charH*0.42,38);ctx.restore();
   let hearts='';for(let i=0;i<ent.hp;i++)hearts+='❤️';for(let i=ent.hp;i<ent.maxHp;i++)hearts+='🖤';
   ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText(hearts,ent.x,ent.y-charH*0.85);
-  ctx.font='bold 14px sans-serif';ctx.fillStyle='rgba(0,0,0,0.65)';ctx.fillRect(ent.x-44,ent.y-charH*0.72-14,88,20);
-  ctx.fillStyle=imgKey==='양래'?'#fda4af':'#fff';ctx.fillText(ent.name,ent.x,ent.y-charH*0.72);
+  ctx.font='bold 14px sans-serif';ctx.fillStyle='rgba(0,0,0,0.65)';ctx.fillRect(ent.x-44,ent.y-charH*0.72-14,88,20);ctx.fillStyle=imgKey==='양래'?'#fda4af':'#fff';ctx.fillText(ent.name,ent.x,ent.y-charH*0.72);
 }
 function loop(now){
-  if(!run)return;
-  if(paused){lastTime=now;requestAnimationFrame(loop);return;}
+  if(!run)return;if(paused){lastTime=now;requestAnimationFrame(loop);return;}
   const dt=Math.min(0.1,(now-lastTime)/1000||0.016);lastTime=now;
-  if(shakeTime>0)shakeTime=Math.max(0,shakeTime-dt);
-  if(flashTime>0){flashTime=Math.max(0,flashTime-dt);hitFlash.style.opacity=(flashTime/0.28).toFixed(2);}
-  else hitFlash.style.opacity=0;
-  spawnTimer+=dt;
-  if(spawnTimer>=3.5&&!telegraph&&weapons.length<4){
-    const wType=WEAPONS[Math.floor(Math.random()*WEAPONS.length)];
-    telegraph={x:130+Math.random()*(W-260),y:95+Math.random()*(H-190),type:wType};
-  }
+  if(shakeTime>0)shakeTime=Math.max(0,shakeTime-dt);if(flashTime>0){flashTime=Math.max(0,flashTime-dt);hitFlash.style.opacity=(flashTime/0.28).toFixed(2);}else hitFlash.style.opacity=0;
+  spawnTimer+=dt;if(spawnTimer>=3.5&&!telegraph&&weapons.length<4){const wType=WEAPONS[Math.floor(Math.random()*WEAPONS.length)];telegraph={x:130+Math.random()*(W-260),y:95+Math.random()*(H-190),type:wType};}
   if(spawnTimer>=5.0){if(telegraph){weapons.push({x:telegraph.x,y:telegraph.y,type:telegraph.type,bob:0});telegraph=null;}spawnTimer=0;}
-  let vx=jx,vy=jy;
-  if(keys['arrowleft']||keys['a'])vx-=1;if(keys['arrowright']||keys['d'])vx+=1;
-  if(keys['arrowup']||keys['w'])vy-=1;if(keys['arrowdown']||keys['s'])vy+=1;
-  if(myRole==="양래"){moveEnt(boss,vx,vy,dt);runBotAI(challenger,boss,dt);}
-  else{runBotAI(boss,challenger,dt);if(!isSpectating)moveEnt(challenger,vx,vy,dt);else runBotAI(challenger,boss,dt);}
-  updateAtkUI();
-  ctx.save();ctx.clearRect(0,0,W,H);
+  let vx=jx,vy=jy;if(keys['arrowleft']||keys['a'])vx-=1;if(keys['arrowright']||keys['d'])vx+=1;if(keys['arrowup']||keys['w'])vy-=1;if(keys['arrowdown']||keys['s'])vy+=1;
+  if(myRole==="양래"){moveEnt(boss,vx,vy,dt);runBotAI(challenger,boss,dt);}else{runBotAI(boss,challenger,dt);if(!isSpectating)moveEnt(challenger,vx,vy,dt);else runBotAI(challenger,boss,dt);}
+  updateAtkUI();ctx.save();ctx.clearRect(0,0,W,H);
   if(shakeTime>0){const mag=shakeTime*42;ctx.translate((Math.random()-0.5)*mag,(Math.random()-0.5)*mag);}
   if(bg.complete&&bg.naturalWidth>0)ctx.drawImage(bg,0,0,W,H);else{ctx.fillStyle='#065f46';ctx.fillRect(0,0,W,H);}
-  for(let i=dashEffects.length-1;i>=0;i--){
-    const d=dashEffects[i];d.timer-=dt;
-    ctx.strokeStyle='rgba(56,189,248,'+(d.timer*3.5)+')';ctx.lineWidth=3;ctx.beginPath();ctx.arc(d.x,d.y,32*(1.2-d.timer3),0,Math.PI2);ctx.stroke();
-if(d.timer<=0)dashEffects.splice(i,1);
-}
-if(telegraph){
-const a=0.35+0.45Math.abs(Math.sin(now0.012));
-ctx.fillStyle='rgba(239,68,68,'+(a0.45)+')';ctx.fillRect(telegraph.x-26,telegraph.y-26,52,52);
-ctx.lineWidth=3;ctx.strokeStyle='rgba(255,50,50,'+(a+0.2)+')';ctx.strokeRect(telegraph.x-26,telegraph.y-26,52,52);
-}
-for(let i=0;i<weapons.length;i++){
-const w=weapons[i];w.bob+=dt5;const wy=w.y+Math.sin(w.bob)4;
-ctx.fillStyle='rgba(15,23,42,0.8)';ctx.beginPath();ctx.arc(w.x,wy,24,0,Math.PI2);ctx.fill();
-ctx.lineWidth=2.5;ctx.strokeStyle=w.type.color;ctx.stroke();
-drawWeaponVisual(w.type,w.x,wy,36);
-}
-for(let i=swingEffects.length-1;i>=0;i--){
-const s=swingEffects[i];s.timer-=dt;
-ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.angle);
-ctx.fillStyle=s.color+'66';ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,s.range,-0.85,0.85);ctx.closePath();ctx.fill();
-ctx.lineWidth=4;ctx.strokeStyle=s.color;ctx.stroke();ctx.restore();
-if(s.timer<=0)swingEffects.splice(i,1);
-}
-drawEnt(boss,"양래");drawEnt(challenger,challenger.role);
-for(let i=floatTexts.length-1;i>=0;i--){
-const f=floatTexts[i];f.timer-=dt;f.y-=dt*32;
-ctx.font='bold 18px sans-serif';ctx.textAlign='center';
-ctx.fillStyle='rgba(0,0,0,0.75)';ctx.fillText(f.txt,f.x+1,f.y+1);
-ctx.fillStyle=f.color;ctx.fillText(f.txt,f.x,f.y);
-if(f.timer<=0)floatTexts.splice(i,1);
-}
-ctx.restore();
-requestAnimationFrame(loop);
+  for(let i=dashEffects.length-1;i>=0;i--){const d=dashEffects[i];d.timer-=dt;ctx.strokeStyle='rgba(56,189,248,'+(d.timer*3.5)+')';ctx.lineWidth=3;ctx.beginPath();ctx.arc(d.x,d.y,32*(1.2-d.timer*3),0,Math.PI*2);ctx.stroke();if(d.timer<=0)dashEffects.splice(i,1);}
+  if(telegraph){const a=0.35+0.45*Math.abs(Math.sin(now*0.012));ctx.fillStyle='rgba(239,68,68,'+(a*0.45)+')';ctx.fillRect(telegraph.x-26,telegraph.y-26,52,52);ctx.lineWidth=3;ctx.strokeStyle='rgba(255,50,50,'+(a+0.2)+')';ctx.strokeRect(telegraph.x-26,telegraph.y-26,52,52);}
+  for(let i=0;i<weapons.length;i++){
+    const w=weapons[i];w.bob+=dt*5;const wy=w.y+Math.sin(w.bob)*4;
+    ctx.fillStyle='rgba(15,23,42,0.8)';ctx.beginPath();ctx.arc(w.x,wy,24,0,Math.PI*2);ctx.fill();
+    ctx.lineWidth=2.5;ctx.strokeStyle=w.type.color;ctx.stroke();
+    drawWeaponVisual(w.type,w.x,wy,36);
+  }
+  for(let i=swingEffects.length-1;i>=0;i--){
+    const s=swingEffects[i];s.timer-=dt;
+    ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.angle);
+    ctx.fillStyle=s.color+'66';ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,s.range,-0.85,0.85);ctx.closePath();ctx.fill();
+    ctx.lineWidth=4;ctx.strokeStyle=s.color;ctx.stroke();ctx.restore();
+    if(s.timer<=0)swingEffects.splice(i,1);
+  }
+  drawEnt(boss,"양래");
+  drawEnt(challenger,challenger.role);
+  for(let i=floatTexts.length-1;i>=0;i--){
+    const f=floatTexts[i];f.timer-=dt;f.y-=dt*32;
+    ctx.font='bold 18px sans-serif';ctx.textAlign='center';
+    ctx.fillStyle='rgba(0,0,0,0.75)';ctx.fillText(f.txt,f.x+1,f.y+1);
+    ctx.fillStyle=f.color;ctx.fillText(f.txt,f.x,f.y);
+    if(f.timer<=0)floatTexts.splice(i,1);
+  }
+  ctx.restore();
+  requestAnimationFrame(loop);
 }
 function toggleFS(){const e=document.documentElement;if(!document.fullscreenElement){if(e.requestFullscreen)e.requestFullscreen().then(()=>{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});resizeCanvas();}).catch(()=>{});else if(e.webkitRequestFullscreen)e.webkitRequestFullscreen();}else{if(document.exitFullscreen)document.exitFullscreen();else if(document.webkitExitFullscreen)document.webkitExitFullscreen();}}
+</script>
+</body>
+</html>
