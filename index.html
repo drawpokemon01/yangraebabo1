@@ -7,10 +7,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href='data:application/manifest+json,{"name":"양래 아레나","short_name":"양래아레나","display":"fullscreen","orientation":"landscape"}'>
 <title>양래 아레나💥</title>
-<script src="https://gstatic.com"></script>
-<script src="https://gstatic.com"></script>
+<script>
+document.write('<scr'+'ipt src="https://www.gstatic.'+'com/firebasejs/9.23.0/firebase-app-compat.js"></scr'+'ipt>');
+document.write('<scr'+'ipt src="https://www.gstatic.'+'com/firebasejs/9.23.0/firebase-database-compat.js"></scr'+'ipt>');
+</script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+
 
 html,body{background:#090d16;font-family:sans-serif;height:100%;width:100%;overflow:hidden;position:fixed;inset:0;touch-action:none}
 #titleScreen{position:absolute;inset:0;background:#fff url('title.png') center/cover no-repeat;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;padding-bottom:45px;z-index:5}
@@ -132,7 +135,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
     <div class="aug-tags" id="augTags"></div>
   </div>
 
-  <div class="hud-right">
+    <div class="hud-right">
     <div class="hbtns">
       <button class="mbtn" onclick="toggleFS()">🖥️ 전체화면</button>
       <button class="mbtn" onclick="exitG()">🚪 나가기</button>
@@ -148,9 +151,10 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
   <button id="atkBtn" ontouchstart="swingWeapon(event)" onclick="swingWeapon(event)">무기 없음</button>
 </div>
 <script>
-firebase.initializeApp({databaseURL:"https://firebaseio.com"});
+firebase.initializeApp({databaseURL:"https://yangraebabo2-default-rtdb."+"firebaseio.com"});
 const db=firebase.database(),roomRef=db.ref("arena_room"),qRef=db.ref("arena_queue");
 const PW="1231",myUid="u_"+Math.random().toString(36).slice(2,9);
+
 
 let myRole="탄농이",myNick="시청자",run=false,paused=false,targetKills=3,killCount=0,isSpectating=false,queueList=[],activeUid="",lastSync=0;
 const savedNick=localStorage.getItem('yangrae_nick');
