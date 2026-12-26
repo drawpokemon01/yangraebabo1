@@ -82,16 +82,23 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 </div>
 <script>
 const PW="1234";let role="탄농이",run=false;
-const bg=new Image();bg.src="arena_bg.png";
-const imgs={"양래":new Image(),"탄농이":new Image(),"촛농이":new Image()};
-imgs["양래"].src="yangrae.jpg";imgs["탄농이"].src="tannong.png";imgs["촛농이"].src="chotnong.png";
+function loadSmartImg(c){const i=new Image();let x=0;i.onerror=function(){x++;if(x<c.length)i.src=c[x];};i.src=c[0];return i;}
+const bg=loadSmartImg(["arena_bg.png","arena_bg.jpg","Arena_bg.png","Arena_bg.jpg"]);
+const imgs={
+  "양래":loadSmartImg(["yangrae.jpg","yangrae.png","Yangrae.jpg","Yangrae.png","yangrae.jpeg"]),
+  "탄농이":loadSmartImg(["tannong.png","tannong.jpg","Tannong.png","Tannong.jpg"]),
+  "촛농이":loadSmartImg(["chotnong.png","chotnong.jpg","Chotnong.png","Chotnong.jpg"])
+};
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let W=window.innerWidth,H=window.innerHeight,px=W/2,py=H/2,jx=0,jy=0,joyId=null,walkTick=0,tilt=0,bob=0;
+const keys={};
+function resizeCanvas(){const pW=W||window.innerWidth,pH=H||window.innerHeight;W=window.innerWidth;H=window.innerHeight;cv.width=W;cv.height=H;px=(px/pW)*W;py=(py/pH)*H;}
+window.addEventListener('resize',resizeCanvas);
 function openM(){document.getElementById('modal').style.display='flex';document.getElementById('err').style.display='none';document.getElementById('pwin').value='';}
 function closeM(){document.getElementById('modal').style.display='none';}
 function checkPW(){if(document.getElementById('pwin').value===PW)startG('양래');else document.getElementById('err').style.display='block';}
-function startG(r){role=r;closeM();document.getElementById('titleScreen').style.display='none';document.getElementById('game').style.display='block';document.getElementById('rtxt').innerText='내 캐릭터: '+r;px=640;py=360;jx=0;jy=0;knob.style.transform='translate(0px,0px)';if(!run){run=true;requestAnimationFrame(loop);}}
+function startG(r){role=r;closeM();document.getElementById('titleScreen').style.display='none';document.getElementById('game').style.display='block';document.getElementById('rtxt').innerText='내 캐릭터: '+r;resizeCanvas();px=W/2;py=H/2;jx=0;jy=0;knob.style.transform='translate(0px,0px)';if(!run){run=true;requestAnimationFrame(loop);}}
 function exitG(){run=false;document.getElementById('game').style.display='none';document.getElementById('titleScreen').style.display='flex';}
-const cv=document.getElementById('cv'),ctx=cv.getContext('2d');cv.width=1280;cv.height=720;
-let px=640,py=360,jx=0,jy=0,joyId=null,walkTick=0,tilt=0,bob=0;const keys={};
 window.addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
 window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 const joy=document.getElementById('joy'),knob=document.getElementById('knob');
@@ -106,36 +113,22 @@ function loop(){
   if(keys['arrowleft']||keys['a'])vx-=1;if(keys['arrowright']||keys['d'])vx+=1;
   if(keys['arrowup']||keys['w'])vy-=1;if(keys['arrowdown']||keys['s'])vy+=1;
   const l=Math.hypot(vx,vy);
-  if(l>0.05){
-    if(l>1){vx/=l;vy/=l;}
-    px=Math.max(36,Math.min(1244,px+vx*6));py=Math.max(36,Math.min(684,py+vy*6));
-    walkTick+=0.28;
-    tilt=Math.sin(walkTick)*0.18;
-    bob=Math.abs(Math.sin(walkTick))*5;
-  }else{
-    walkTick=0;tilt*=0.7;bob*=0.7;
-  }
-  ctx.clearRect(0,0,1280,720);
-  if(bg.complete&&bg.naturalWidth>0)ctx.drawImage(bg,0,0,1280,720);else{ctx.fillStyle='#065f46';ctx.fillRect(0,0,1280,720);}
-  ctx.fillStyle='rgba(0,0,0,0.35)';ctx.beginPath();ctx.ellipse(px,py+28,24,9,0,0,Math.PI*2);ctx.fill();
-  ctx.save();
-  ctx.translate(px,py+24-bob);
-  ctx.rotate(tilt);
+  const spd=Math.max(4,Math.min(W,H)*0.008);
+  if(l>0.05){if(l>1){vx/=l;vy/=l;}px=Math.max(40,Math.min(W-40,px+vx*spd));py=Math.max(50,Math.min(H-40,py+vy*spd));walkTick+=0.28;tilt=Math.sin(walkTick)*0.18;bob=Math.abs(Math.sin(walkTick))*5;}
+  else{walkTick=0;tilt*=0.7;bob*=0.7;}
+  ctx.clearRect(0,0,W,H);
+  if(bg.complete&&bg.naturalWidth>0)ctx.drawImage(bg,0,0,W,H);else{ctx.fillStyle='#065f46';ctx.fillRect(0,0,W,H);}
+  const charH=Math.max(64,Math.min(W,H)*0.14);
+  ctx.fillStyle='rgba(0,0,0,0.35)';ctx.beginPath();ctx.ellipse(px,py+charH*0.38,charH*0.34,charH*0.12,0,0,Math.PI*2);ctx.fill();
+  ctx.save();ctx.translate(px,py+charH*0.35-bob);ctx.rotate(tilt);
   const im=imgs[role];
-  if(im&&im.complete&&im.naturalWidth>0){
-    const ratio=im.naturalWidth/im.naturalHeight;
-    const h=72,w=h*ratio;
-    ctx.drawImage(im,-w/2,-h,w,h);
-  }else{
-    ctx.fillStyle=role==='양래'?'#ec4899':(role==='촛농이'?'#f59e0b':'#38bdf8');
-    ctx.beginPath();ctx.arc(0,-24,24,0,Math.PI*2);ctx.fill();
-    ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke();
-  }
+  if(im&&im.complete&&im.naturalWidth>0){const ratio=im.naturalWidth/im.naturalHeight;const w=charH*ratio;ctx.drawImage(im,-w/2,-charH,w,charH);}
+  else{ctx.fillStyle=role==='양래'?'#ec4899':(role==='촛농이'?'#f59e0b':'#38bdf8');ctx.beginPath();ctx.arc(0,-charH*0.4,charH*0.35,0,Math.PI*2);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke();}
   ctx.restore();
-  ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillStyle='rgba(0,0,0,0.65)';ctx.fillRect(px-42,py-72,84,24);ctx.fillStyle=role==='양래'?'#fda4af':'#fff';ctx.fillText(role,px,py-55);
+  ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillStyle='rgba(0,0,0,0.65)';ctx.fillRect(px-38,py-charH*0.78-16,76,22);ctx.fillStyle=role==='양래'?'#fda4af':'#fff';ctx.fillText(role,px,py-charH*0.78);
   requestAnimationFrame(loop);
 }
-function toggleFS(){const e=document.documentElement;if(!document.fullscreenElement){if(e.requestFullscreen)e.requestFullscreen().then(()=>{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});}).catch(()=>{});else if(e.webkitRequestFullscreen)e.webkitRequestFullscreen();}else{if(document.exitFullscreen)document.exitFullscreen();else if(document.webkitExitFullscreen)document.webkitExitFullscreen();}}
+function toggleFS(){const e=document.documentElement;if(!document.fullscreenElement){if(e.requestFullscreen)e.requestFullscreen().then(()=>{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});resizeCanvas();}).catch(()=>{});else if(e.webkitRequestFullscreen)e.webkitRequestFullscreen();}else{if(document.exitFullscreen)document.exitFullscreen();else if(document.webkitExitFullscreen)document.webkitExitFullscreen();}}
 </script>
 </body>
 </html>
