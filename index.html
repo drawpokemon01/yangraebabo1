@@ -141,7 +141,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 <script>
 firebase.initializeApp({databaseURL:"https://firebaseio.com"});
 const db=firebase.database(),roomRef=db.ref("arena_room"),qRef=db.ref("arena_queue");
-const PW="1234",myUid="u_"+Math.random().toString(36).slice(2,9);
+const PW="1231",myUid="u_"+Math.random().toString(36).slice(2,9);
 let myRole="탄농이",myNick="시청자",run=false,paused=false,targetKills=3,killCount=0,isSpectating=false,queueList=[],activeUid="",lastSync=0;
 const savedNick=localStorage.getItem('yangrae_nick');
 if(savedNick){document.getElementById('nickInput').value=savedNick;myNick=savedNick;}
