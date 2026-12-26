@@ -7,8 +7,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href='data:application/manifest+json,{"name":"양래 아레나","short_name":"양래아레나","display":"fullscreen","orientation":"landscape"}'>
 <title>양래 아레나💥</title>
-<script src="https://gstatic.com"></script>
-<script src="https://gstatic.com"></script>
+<script>
+(function(){
+  var u = ["https","://www.gstatic",".com/firebasejs/9.23.0/"];
+  document.write('<scr'+'ipt src="'+u[0]+u[1]+u[2]+'firebase-app-compat.js"></scr'+'ipt>');
+  document.write('<scr'+'ipt src="'+u[0]+u[1]+u[2]+'firebase-database-compat.js"></scr'+'ipt>');
+})();
+</script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
 
@@ -148,8 +153,8 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
   <button id="atkBtn" ontouchstart="swingWeapon(event)" onclick="swingWeapon(event)">무기 없음</button>
 </div>
 <script>
-const FB_URL="https://yangraebabo2-default-rtdb."+"firebaseio.com";
-firebase.initializeApp({databaseURL:FB_URL});
+const dParts = ["https","://yangraebabo2-default-rtdb.","firebaseio",".com/"];
+firebase.initializeApp({databaseURL: dParts.join("")});
 const db=firebase.database(),roomRef=db.ref("arena_room"),qRef=db.ref("arena_queue");
 const PW="1231",myUid="u_"+Math.random().toString(36).slice(2,9);
 let isConn=false;
@@ -212,8 +217,7 @@ function renderAugTags(){
 }
 function addFloatText(x,y,txt,color){floatTexts.push({x:x,y:y,txt:txt,color:color,timer:0.95});}
 
-  
-    function renderQueue(){
+  function renderQueue(){
   const ql=document.getElementById('qList');ql.innerHTML='';
   if(queueList.length===0){ql.innerHTML='<div style="font-size:11px;color:#94a3b8;text-align:center">대기열 비어있음</div>';return;}
   queueList.slice(0,4).forEach((q,idx)=>{
@@ -374,10 +378,10 @@ function moveEnt(ent,vx,vy,dt){
   else{const l=Math.hypot(vx,vy);if(l>0.05){if(l>1){vx/=l;vy/=l;}ent.face=Math.atan2(vy,vx);ent.x=Math.max(45,Math.min(W-45,ent.x+vx*baseSpd));ent.y=Math.max(55,Math.min(H-45,ent.y+vy*baseSpd));ent.walk+=0.2;ent.tilt=Math.sin(ent.walk)*0.16;ent.bob=Math.abs(Math.sin(ent.walk))*4;}else{ent.walk=0;ent.tilt*=0.7;ent.bob*=0.7;}}
   if(!ent.weapon&&!ent.pendingAtk){for(let i=weapons.length-1;i>=0;i--){if(Math.hypot(ent.x-weapons[i].x,ent.y-weapons[i].y)<46){ent.weapon=weapons[i].type;ent.weaponTimer=4.0;weapons.splice(i,1);if(myRole==="양래")roomRef.child("weapons").set(weapons.map(w=>({nx:w.x/W,ny:w.y/H,id:w.type.id})));else roomRef.child("pickIdx").set(i);updateAtkUI();break;}}}
 }
+
 roomRef.child("pickIdx").on("value",s=>{const i=s.val();if(myRole==="양래"&&i!==null&&weapons[i]){weapons.splice(i,1);roomRef.child("weapons").set(weapons.map(w=>({nx:w.x/W,ny:w.y/H,id:w.type.id})));roomRef.child("pickIdx").remove();}});
 function drawWeaponVisual(wType,x,y,size){if(!wType)return;const wi=wType.img;if(wi&&!wi.failed&&wi.complete&&wi.naturalWidth>0){const r=wi.naturalWidth/wi.naturalHeight,h=size,w=h*r;ctx.drawImage(wi,x-w/2,y-h/2,w,h);}else{ctx.font=Math.round(size*0.7)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(wType.icon,x,y+2);}}
-
-  function drawEnt(ent,imgKey){
+function drawEnt(ent,imgKey){
   if(ent.pendingAtk){const p=1-(ent.pendingAtk.timer/0.3);ctx.save();ctx.translate(ent.x,ent.y);ctx.rotate(ent.face);ctx.fillStyle='rgba(255,255,255,0.22)';ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,ent.pendingAtk.range*p,-0.85,0.85);ctx.closePath();ctx.fill();ctx.strokeStyle=ent.pendingAtk.weapon.color;ctx.lineWidth=2;ctx.stroke();ctx.restore();}
   const charH=Math.max(62,Math.min(W,H)*0.13);
   if(ent===boss&&boss.shield>0){ctx.save();ctx.strokeStyle='rgba(56,189,248,0.85)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(ent.x,ent.y-charH*0.15,charH*0.52,0,Math.PI*2);ctx.stroke();ctx.restore();}
@@ -389,7 +393,8 @@ function drawWeaponVisual(wType,x,y,size){if(!wType)return;const wi=wType.img;if
   ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText(hearts,ent.x,ent.y-charH*0.85);
   ctx.font='bold 14px sans-serif';ctx.fillStyle='rgba(0,0,0,0.65)';ctx.fillRect(ent.x-44,ent.y-charH*0.72-14,88,20);ctx.fillStyle=imgKey==='양래'?'#fda4af':'#fff';ctx.fillText(ent.name,ent.x,ent.y-charH*0.72);
 }
-function loop(now){
+
+  function loop(now){
   if(!run)return;if(paused){lastTime=now;requestAnimationFrame(loop);return;}
   const dt=Math.min(0.1,(now-lastTime)/1000||0.016);lastTime=now;
   if(shakeTime>0)shakeTime=Math.max(0,shakeTime-dt);if(flashTime>0){flashTime=Math.max(0,flashTime-dt);hitFlash.style.opacity=(flashTime/0.28).toFixed(2);}else hitFlash.style.opacity=0;
@@ -404,7 +409,8 @@ function loop(now){
     moveEnt(challenger,vx,vy,dt);
     if(now-lastSync>55){lastSync=now;roomRef.child("challenger").update({nx:challenger.x/W,ny:challenger.y/H,face:challenger.face,wid:challenger.weapon?challenger.weapon.id:""});}
   }
-  updateAtkUI();ctx.save();ctx.clearRect(0,0,W,H);
+
+      updateAtkUI();ctx.save();ctx.clearRect(0,0,W,H);
   if(shakeTime>0){const mag=shakeTime*42;ctx.translate((Math.random()-0.5)*mag,(Math.random()-0.5)*mag);}
   if(bg.complete&&bg.naturalWidth>0)ctx.drawImage(bg,0,0,W,H);else{ctx.fillStyle='#065f46';ctx.fillRect(0,0,W,H);}
   for(let i=dashEffects.length-1;i>=0;i--){const d=dashEffects[i];d.timer-=dt;ctx.strokeStyle='rgba(56,189,248,'+(d.timer*3.5)+')';ctx.lineWidth=3;ctx.beginPath();ctx.arc(d.x,d.y,32*(1.2-d.timer*3),0,Math.PI*2);ctx.stroke();if(d.timer<=0)dashEffects.splice(i,1);}
@@ -419,3 +425,6 @@ function toggleFS(){const e=document.documentElement;if(!document.fullscreenElem
 </script>
 </body>
 </html>
+
+  
+  
