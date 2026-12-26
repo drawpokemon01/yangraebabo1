@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-select:none">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href='data:application/manifest+json,{"name":"양래 아레나","short_name":"양래아레나","display":"fullscreen","orientation":"landscape"}'>
@@ -85,9 +85,9 @@ const PW="1234";let role="탄농이",run=false;
 function loadSmartImg(c){const i=new Image();let x=0;i.onerror=function(){x++;if(x<c.length)i.src=c[x];};i.src=c[0];return i;}
 const bg=loadSmartImg(["arena_bg.png","arena_bg.jpg","Arena_bg.png","Arena_bg.jpg"]);
 const imgs={
-  "양래":loadSmartImg(["yangrae.jpg","yangrae.png","Yangrae.jpg","Yangrae.png","yangrae.jpeg"]),
-  "탄농이":loadSmartImg(["tannong.png","tannong.jpg","Tannong.png","Tannong.jpg"]),
-  "촛농이":loadSmartImg(["chotnong.png","chotnong.jpg","Chotnong.png","Chotnong.jpg"])
+  "양래":loadSmartImg(["yangrae.png","Yangrae.png","yangrae.jpg","Yangrae.jpg"]),
+  "탄농이":loadSmartImg(["tannong.png","Tannong.png","tannong.jpg","Tannong.jpg"]),
+  "촛농이":loadSmartImg(["chotnong.png","Chotnong.png","chotnong.jpg","Chotnong.jpg"])
 };
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 let W=window.innerWidth,H=window.innerHeight,px=W/2,py=H/2,jx=0,jy=0,joyId=null,walkTick=0,tilt=0,bob=0;
@@ -119,7 +119,6 @@ function loop(){
   ctx.clearRect(0,0,W,H);
   if(bg.complete&&bg.naturalWidth>0)ctx.drawImage(bg,0,0,W,H);else{ctx.fillStyle='#065f46';ctx.fillRect(0,0,W,H);}
   const charH=Math.max(64,Math.min(W,H)*0.14);
-  ctx.fillStyle='rgba(0,0,0,0.35)';ctx.beginPath();ctx.ellipse(px,py+charH*0.38,charH*0.34,charH*0.12,0,0,Math.PI*2);ctx.fill();
   ctx.save();ctx.translate(px,py+charH*0.35-bob);ctx.rotate(tilt);
   const im=imgs[role];
   if(im&&im.complete&&im.naturalWidth>0){const ratio=im.naturalWidth/im.naturalHeight;const w=charH*ratio;ctx.drawImage(im,-w/2,-charH,w,charH);}
