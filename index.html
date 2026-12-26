@@ -1,309 +1,122 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <!-- 아이폰/안드로이드 홈 화면 추가 시 주소창 숨김(전체화면 앱 모드) -->
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="mobile-web-app-capable" content="yes">
-  <link rel="manifest" href='data:application/manifest+json,{"name":"양래 아레나","short_name":"양래아레나","display":"fullscreen","orientation":"landscape"}'>
-  <title>양래 아레나💥</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
-    body {
-      background-color: #ffffff;
-      background-image: url('title.png');
-      background-size: cover;
-      background-position: center;
-      background-repeat: no-repeat;
-      font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      align-items: center;
-      height: 100vh;
-      overflow: hidden;
-      text-align: center;
-      position: relative;
-      padding-bottom: 45px;
-    }
-
-    .bottom-overlay {
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(to top, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.25) 45%, rgba(255, 255, 255, 0) 100%);
-      z-index: 0;
-    }
-
-    .container {
-      position: relative;
-      z-index: 1;
-      padding: 10px 20px;
-      max-width: 95%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-
-    .badge {
-      display: inline-block;
-      background: rgba(244, 63, 94, 0.9);
-      color: #fff;
-      padding: 4px 12px;
-      border-radius: 20px;
-      font-size: 12px;
-      font-weight: bold;
-      margin-bottom: 8px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
-    }
-
-    h1 {
-      font-size: clamp(30px, 7vw, 52px);
-      font-weight: 900;
-      color: #ffffff;
-      margin-bottom: 16px;
-      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.9), 0 0 20px rgba(56, 189, 248, 0.8);
-    }
-
-    .btn-group {
-      display: flex;
-      gap: 12px;
-      justify-content: center;
-      flex-wrap: wrap;
-    }
-
-    .btn-start {
-      padding: 15px 34px;
-      font-size: 17px;
-      font-weight: bold;
-      color: #fff;
-      background: linear-gradient(135deg, #f43f5e, #e11d48);
-      border: 2px solid #fff;
-      border-radius: 14px;
-      cursor: pointer;
-      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6);
-    }
-    .btn-start:active { transform: scale(0.95); }
-
-    .btn-fs {
-      padding: 15px 22px;
-      font-size: 16px;
-      font-weight: bold;
-      color: #fff;
-      background: rgba(15, 23, 42, 0.85);
-      border: 2px solid #94a3b8;
-      border-radius: 14px;
-      cursor: pointer;
-      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6);
-    }
-    .btn-fs:active { transform: scale(0.95); }
-
-    .guide {
-      position: absolute;
-      bottom: 10px;
-      font-size: 11px;
-      color: #e2e8f0;
-      z-index: 1;
-      text-shadow: 0 1px 4px rgba(0,0,0,0.9);
-      padding: 0 10px;
-    }
-
-    /* 입장 선택 팝업창(모달) 스타일 */
-    .modal-bg {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.78);
-      z-index: 10;
-      justify-content: center;
-      align-items: center;
-      padding: 15px;
-    }
-    .modal-box {
-      background: #1e293b;
-      border: 2px solid #38bdf8;
-      border-radius: 20px;
-      padding: 22px;
-      width: 100%;
-      max-width: 380px;
-      color: #fff;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
-      position: relative;
-    }
-    .modal-close {
-      position: absolute;
-      top: 12px;
-      right: 15px;
-      background: none;
-      border: none;
-      color: #94a3b8;
-      font-size: 20px;
-      font-weight: bold;
-      cursor: pointer;
-    }
-    .modal-title {
-      font-size: 20px;
-      font-weight: bold;
-      margin-bottom: 14px;
-      color: #38bdf8;
-    }
-    .section-label {
-      font-size: 13px;
-      color: #cbd5e1;
-      margin-bottom: 8px;
-      font-weight: bold;
-    }
-    .viewer-btns {
-      display: flex;
-      gap: 10px;
-      margin-bottom: 18px;
-    }
-    .btn-char {
-      flex: 1;
-      padding: 12px;
-      font-size: 16px;
-      font-weight: bold;
-      border: none;
-      border-radius: 12px;
-      cursor: pointer;
-      color: #fff;
-    }
-    .btn-tannong { background: #475569; border: 2px solid #94a3b8; }
-    .btn-chotnong { background: #d97706; border: 2px solid #fbbf24; }
-    .btn-char:active { transform: scale(0.95); }
-
-    .divider {
-      height: 1px;
-      background: #334155;
-      margin: 14px 0;
-    }
-
-    .pw-group {
-      display: flex;
-      gap: 8px;
-    }
-    .pw-input {
-      flex: 1;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid #64748b;
-      background: #0f172a;
-      color: #fff;
-      font-size: 15px;
-      outline: none;
-      user-select: text;
-    }
-    .btn-boss {
-      padding: 10px 16px;
-      background: linear-gradient(135deg, #ec4899, #be185d);
-      color: #fff;
-      font-weight: bold;
-      font-size: 14px;
-      border: none;
-      border-radius: 10px;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .btn-boss:active { transform: scale(0.95); }
-    .error-msg {
-      color: #f87171;
-      font-size: 12px;
-      margin-top: 6px;
-      display: none;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href='data:application/manifest+json,{"name":"양래 아레나","short_name":"양래아레나","display":"fullscreen","orientation":"landscape"}'>
+<title>양래 아레나💥</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+html,body{background:#090d16;font-family:sans-serif;height:100%;width:100%;overflow:hidden;position:fixed;inset:0;touch-action:none}
+#titleScreen{position:absolute;inset:0;background:#fff url('title.png') center/cover no-repeat;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;padding-bottom:45px;z-index:5}
+.overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.8) 0%,rgba(0,0,0,.2) 50%,transparent 100%);z-index:0}
+.box{position:relative;z-index:1;padding:10px 20px;display:flex;flex-direction:column;align-items:center}
+.badge{background:#f43f5e;color:#fff;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:bold;margin-bottom:8px}
+h1{font-size:clamp(30px,7vw,50px);font-weight:900;color:#fff;margin-bottom:16px;text-shadow:0 3px 10px #000}
+.btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.btn1{padding:15px 32px;font-size:17px;font-weight:bold;color:#fff;background:#e11d48;border:2px solid #fff;border-radius:14px;cursor:pointer}
+.btn2{padding:15px 22px;font-size:16px;font-weight:bold;color:#fff;background:rgba(15,23,42,.85);border:2px solid #94a3b8;border-radius:14px;cursor:pointer}
+.guide{position:absolute;bottom:10px;font-size:11px;color:#e2e8f0;z-index:1;text-shadow:0 1px 3px #000}
+#modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:20;justify-content:center;align-items:center;padding:15px}
+.mcard{background:#1e293b;border:2px solid #38bdf8;border-radius:20px;padding:22px;width:100%;max-width:360px;color:#fff;position:relative;text-align:center}
+.mclose{position:absolute;top:12px;right:15px;background:none;border:none;color:#94a3b8;font-size:20px;cursor:pointer}
+.vbtns{display:flex;gap:10px;margin:10px 0 16px}
+.vbtn{flex:1;padding:12px;font-size:16px;font-weight:bold;border-radius:12px;cursor:pointer;color:#fff;border:2px solid #fff}
+.pwrow{display:flex;gap:8px;margin-top:8px}
+.pwin{flex:1;padding:10px;border-radius:10px;border:1px solid #64748b;background:#0f172a;color:#fff;font-size:15px;user-select:text;-webkit-user-select:text}
+.pwbtn{padding:10px 14px;background:#db2777;color:#fff;font-weight:bold;border:none;border-radius:10px;cursor:pointer}
+#err{color:#f87171;font-size:12px;margin-top:6px;display:none}
+#game{display:none;position:fixed;inset:0;background:#064e3b;z-index:10}
+canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.hud{position:fixed;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;z-index:15}
+.pbadge{background:rgba(15,23,42,.85);border:2px solid #38bdf8;color:#fff;padding:6px 14px;border-radius:20px;font-size:14px;font-weight:bold}
+.hbtns{display:flex;gap:8px;pointer-events:auto}
+.mbtn{padding:8px 14px;font-size:13px;font-weight:bold;color:#fff;background:rgba(15,23,42,.85);border:1px solid #64748b;border-radius:10px;cursor:pointer}
+#joy{position:fixed;bottom:24px;left:24px;width:120px;height:120px;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.5);border-radius:50%;touch-action:none;z-index:30}
+#knob{position:absolute;top:50%;left:50%;width:50px;height:50px;margin-top:-25px;margin-left:-25px;background:rgba(255,255,255,.85);border-radius:50%;pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+</style>
 </head>
 <body>
-  <div class="bottom-overlay"></div>
-
-  <div class="container">
+<div id="titleScreen">
+  <div class="overlay"></div>
+  <div class="box">
     <div class="badge">PC · MOBILE 시참 대전</div>
     <h1>양래 아레나💥</h1>
-    
-    <div class="btn-group">
-      <button class="btn-start" onclick="openJoinModal()">⚔️ 게임 입장하기</button>
-      <button class="btn-fs" id="fsBtn" onclick="toggleFullScreen()">🖥️ 전체화면 전환</button>
+    <div class="btns">
+      <button class="btn1" onclick="openM()">⚔️ 게임 입장하기</button>
+      <button class="btn2" onclick="toggleFS()">🖥️ 전체화면 전환</button>
     </div>
   </div>
-
-  <p class="guide">아이폰은 하단 공유 버튼 → '홈 화면에 추가' 시 주소창 없는 전체화면으로 실행됩니다.</p>
-
-  <!-- 게임 입장 선택 팝업창 -->
-  <div class="modal-bg" id="joinModal">
-    <div class="modal-box">
-      <button class="modal-close" onclick="closeJoinModal()">✕</button>
-      <div class="modal-title">🎮 아레나 입장하기</div>
-
-      <div class="section-label">시청자 참가 (캐릭터 선택)</div>
-      <div class="viewer-btns">
-        <button class="btn-char btn-tannong" onclick="enterGame('탄농이')">🌱 탄농이</button>
-        <button class="btn-char btn-chotnong" onclick="enterGame('촛농이')">🕯️ 촛농이</button>
-      </div>
-
-      <div class="divider"></div>
-
-      <div class="section-label">👑 방장 전용 입장 (양래 고정)</div>
-      <div class="pw-group">
-        <input type="password" id="bossPwInput" class="pw-input" placeholder="패스워드 입력">
-        <button class="btn-boss" onclick="checkBossPw()">양래 입장</button>
-      </div>
-      <div class="error-msg" id="pwError">패스워드가 틀렸습니다!</div>
+  <p class="guide">아이폰은 하단 공유 → '홈 화면에 추가' 시 주소창 없는 전체화면으로 실행됩니다.</p>
+</div>
+<div id="modal">
+  <div class="mcard">
+    <button class="mclose" onclick="closeM()">✕</button>
+    <div style="font-size:20px;font-weight:bold;margin-bottom:14px;color:#38bdf8">🎮 아레나 입장하기</div>
+    <div style="font-size:13px;color:#cbd5e1">시청자 참가 (캐릭터 선택)</div>
+    <div class="vbtns">
+      <button class="vbtn" style="background:#475569" onclick="startG('탄농이')">🌱 탄농이</button>
+      <button class="vbtn" style="background:#d97706" onclick="startG('촛농이')">🕯️ 촛농이</button>
+    </div>
+    <hr style="border-color:#334155;margin:14px 0">
+    <div style="font-size:13px;color:#cbd5e1">👑 방장 전용 입장 (양래 고정)</div>
+    <div class="pwrow">
+      <input type="password" id="pwin" class="pwin" placeholder="패스워드 (1234)">
+      <button class="pwbtn" onclick="checkPW()">양래 입장</button>
+    </div>
+    <div id="err">패스워드가 틀렸습니다!</div>
+  </div>
+</div>
+<div id="game">
+  <div class="hud">
+    <div class="pbadge" id="rtxt">접속 중...</div>
+    <div class="hbtns">
+      <button class="mbtn" onclick="toggleFS()">🖥️ 전체화면</button>
+      <button class="mbtn" onclick="exitG()">🚪 나가기</button>
     </div>
   </div>
-
-  <script>
-    // ★ 방장 패스워드를 바꾸고 싶으면 아래 "1234" 부분을 원하는 글자/숫자로 수정하세요!
-    const BOSS_PW = "1234";
-
-    function openJoinModal() {
-      document.getElementById('joinModal').style.display = 'flex';
-      document.getElementById('pwError').style.display = 'none';
-      document.getElementById('bossPwInput').value = '';
-    }
-
-    function closeJoinModal() {
-      document.getElementById('joinModal').style.display = 'none';
-    }
-
-    function checkBossPw() {
-      const input = document.getElementById('bossPwInput').value;
-      if (input === BOSS_PW) {
-        enterGame('양래');
-      } else {
-        document.getElementById('pwError').style.display = 'block';
-      }
-    }
-
-    function enterGame(characterName) {
-      closeJoinModal();
-      // 현재 선택한 캐릭터 정보를 브라우저에 저장 (다음 게임 화면에서 그대로 사용)
-      localStorage.setItem('playerRole', characterName);
-      alert(`[${characterName}] 캐릭터로 입장합니다! 🔥\n(다음 단계에서 실제 아레나 게임 화면과 연결됩니다)`);
-    }
-
-    function toggleFullScreen() {
-      const elem = document.documentElement;
-      if (!document.fullscreenElement) {
-        if (elem.requestFullscreen) {
-          elem.requestFullscreen().then(() => {
-            if (screen.orientation && screen.orientation.lock) {
-              screen.orientation.lock('landscape').catch(() => {});
-            }
-          }).catch(() => {});
-        } else if (elem.webkitRequestFullscreen) {
-          elem.webkitRequestFullscreen();
-        }
-        document.getElementById('fsBtn').innerText = '❌ 전체화면 끄기';
-      } else {
-        if (document.exitFullscreen) {
-          document.exitFullscreen();
-        } else if (document.webkitExitFullscreen) {
-          document.webkitExitFullscreen();
-        }
-        document.getElementById('fsBtn').innerText = '🖥️ 전체화면 전환';
-      }
-    }
-  </script>
+  <canvas id="cv"></canvas>
+  <div id="joy"><div id="knob"></div></div>
+</div>
+<script>
+const PW="1234";let role="탄농이",run=false;
+const bg=new Image();bg.src="arena_bg.png";
+const imgs={"양래":new Image(),"탄농이":new Image(),"촛농이":new Image()};
+imgs["양래"].src="yangrae.png";imgs["탄농이"].src="tannong.png";imgs["촛농이"].src="chotnong.png";
+function openM(){document.getElementById('modal').style.display='flex';document.getElementById('err').style.display='none';document.getElementById('pwin').value='';}
+function closeM(){document.getElementById('modal').style.display='none';}
+function checkPW(){if(document.getElementById('pwin').value===PW)startG('양래');else document.getElementById('err').style.display='block';}
+function startG(r){role=r;closeM();document.getElementById('titleScreen').style.display='none';document.getElementById('game').style.display='block';document.getElementById('rtxt').innerText='내 캐릭터: '+r;px=640;py=360;jx=0;jy=0;knob.style.transform='translate(0px,0px)';if(!run){run=true;requestAnimationFrame(loop);}}
+function exitG(){run=false;document.getElementById('game').style.display='none';document.getElementById('titleScreen').style.display='flex';}
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');cv.width=1280;cv.height=720;
+let px=640,py=360,jx=0,jy=0,joyId=null;const keys={};
+window.addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const joy=document.getElementById('joy'),knob=document.getElementById('knob');
+joy.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();if(joyId===null){const t=e.changedTouches[0];joyId=t.identifier;moveJ(t);}},{passive:false});
+joy.addEventListener('touchmove',e=>{e.preventDefault();e.stopPropagation();for(let i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===joyId){moveJ(e.changedTouches[i]);break;}}},{passive:false});
+function resetJ(e){for(let i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===joyId){joyId=null;jx=0;jy=0;knob.style.transform='translate(0px,0px)';break;}}}
+joy.addEventListener('touchend',resetJ);
+joy.addEventListener('touchcancel',resetJ);
+function moveJ(t){const r=joy.getBoundingClientRect();const cx=r.left+r.width/2,cy=r.top+r.height/2,maxR=r.width*0.35;let dx=t.clientX-cx,dy=t.clientY-cy;const d=Math.hypot(dx,dy);if(d>maxR){dx=(dx/d)*maxR;dy=(dy/d)*maxR;}knob.style.transform='translate('+dx+'px,'+dy+'px)';jx=dx/maxR;jy=dy/maxR;}
+function loop(){
+  if(!run)return;let vx=jx,vy=jy;
+  if(keys['arrowleft']||keys['a'])vx-=1;if(keys['arrowright']||keys['d'])vx+=1;
+  if(keys['arrowup']||keys['w'])vy-=1;if(keys['arrowdown']||keys['s'])vy+=1;
+  const l=Math.hypot(vx,vy);if(l>1){vx/=l;vy/=l;}
+  px=Math.max(27,Math.min(1253,px+vx*6));py=Math.max(27,Math.min(693,py+vy*6));
+  ctx.clearRect(0,0,1280,720);
+  if(bg.complete&&bg.naturalWidth>0)ctx.drawImage(bg,0,0,1280,720);else{ctx.fillStyle='#065f46';ctx.fillRect(0,0,1280,720);}
+  ctx.fillStyle='rgba(0,0,0,0.35)';ctx.beginPath();ctx.ellipse(px,py+22,22,9,0,0,Math.PI*2);ctx.fill();
+  const im=imgs[role];
+  if(im&&im.complete&&im.naturalWidth>0)ctx.drawImage(im,px-27,py-27,54,54);
+  else{ctx.fillStyle=role==='양래'?'#ec4899':(role==='촛농이'?'#f59e0b':'#38bdf8');ctx.beginPath();ctx.arc(px,py,22,0,Math.PI*2);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke();}
+  ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillStyle='rgba(0,0,0,0.65)';ctx.fillRect(px-42,py-46,84,24);ctx.fillStyle=role==='양래'?'#fda4af':'#fff';ctx.fillText(role,px,py-29);
+  requestAnimationFrame(loop);
+}
+function toggleFS(){const e=document.documentElement;if(!document.fullscreenElement){if(e.requestFullscreen)e.requestFullscreen().then(()=>{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});}).catch(()=>{});else if(e.webkitRequestFullscreen)e.webkitRequestFullscreen();}else{if(document.exitFullscreen)document.exitFullscreen();else if(document.webkitExitFullscreen)document.webkitExitFullscreen();}}
+</script>
 </body>
 </html>
