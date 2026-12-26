@@ -7,11 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href='data:application/manifest+json,{"name":"양래 아레나","short_name":"양래아레나","display":"fullscreen","orientation":"landscape"}'>
 <title>양래 아레나💥</title>
-<script src="https://gstatic.com"></script>
-<script src="https://gstatic.com"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
-
 
   html,body{background:#090d16;font-family:sans-serif;height:100%;width:100%;overflow:hidden;position:fixed;inset:0;touch-action:none}
 #titleScreen{position:absolute;inset:0;background:#fff url('title.png') center/cover no-repeat;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;padding-bottom:45px;z-index:5}
@@ -149,12 +146,19 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
   <button id="atkBtn" ontouchstart="swingWeapon(event)" onclick="swingWeapon(event)">무기 없음</button>
 </div>
 <script>
-const dParts = ["https","://yangraebabo2-default-rtdb.","firebaseio",".com/"];
-firebase.initializeApp({databaseURL: dParts.join("")});
-const db=firebase.database(),roomRef=db.ref("arena_room"),qRef=db.ref("arena_queue");
 const PW="1231",myUid="u_"+Math.random().toString(36).slice(2,9);
-let isConn=false;
-db.ref(".info/connected").on("value",s=>{isConn=!!s.val();updateHUD();});
+let db=null,roomRef=null,qRef=null,isConn=false;
+function loadScript(u){return new Promise(r=>{const s=document.createElement('script');s.src=u;s.onload=r;document.head.appendChild(s);});}
+(async function initFB(){
+  const base=["https","://www.gstatic",".com/firebasejs/9.23.0/"].join("");
+  await loadScript(base+"firebase-app-compat.js");
+  await loadScript(base+"firebase-database-compat.js");
+  const dUrl=["https","://yangraebabo2-default-rtdb.","firebaseio",".com/"].join("");
+  firebase.initializeApp({databaseURL:dUrl});
+  db=firebase.database();roomRef=db.ref("arena_room");qRef=db.ref("arena_queue");
+  db.ref(".info/connected").on("value",s=>{isConn=!!s.val();updateHUD();});
+  bindFB();
+})();
 
   let myRole="탄농이",myNick="시청자",run=false,paused=false,targetKills=3,killCount=0,isSpectating=false,queueList=[],activeUid="",lastSync=0;
 const savedNick=localStorage.getItem('yangrae_nick');
@@ -227,7 +231,7 @@ function openM(){saveNick();document.getElementById('modal').style.display='flex
 function closeM(){document.getElementById('modal').style.display='none';}
 function checkPW(){if(document.getElementById('pwin').value===PW)startHost();else document.getElementById('err').style.display='block';}
 function openAugSelect(){
-  paused=true;jx=0;jy=0;knob.style.transform='translate(0px,0px)';roomRef.child("paused").set(true);
+  paused=true;jx=0;jy=0;knob.style.transform='translate(0px,0px)';if(roomRef)roomRef.child("paused").set(true);
   const avail=AUG_POOL.filter(a=>!(a.id==='doma'&&boss.missChance>=0.3));
   const choices=[...avail].sort(()=>Math.random()-0.5).slice(0,3);
   const wrap=document.getElementById('augCards');wrap.innerHTML='';
@@ -244,10 +248,10 @@ function openAugSelect(){
   function pickAug(aug){
   aug.apply(boss);document.getElementById('augModal').style.display='none';
   boss.x=80;boss.y=H/2;boss.invul=1.0;boss.dashTime=0;boss.lockTime=0;boss.pendingAtk=null;
-  renderAugTags();paused=false;roomRef.child("paused").set(false);pullNextFromQueue();
+  renderAugTags();paused=false;if(roomRef)roomRef.child("paused").set(false);pullNextFromQueue();
 }
 function pullNextFromQueue(){
-  if(myRole!=="양래")return;
+  if(myRole!=="양래"||!roomRef||!qRef)return;
   if(queueList.length===0){
     activeUid="";
     roomRef.child("challenger").set({uid:"",name:"도전자 대기중",role:"탄농이",nx:0.88,ny:0.5,hp:3,maxHp:3,wid:"",face:Math.PI,invul:0});
@@ -267,6 +271,7 @@ function pullNextFromQueue(){
 }
 
   function startHost(){
+  if(!roomRef){alert("서버 연결 중입니다. 1초 뒤 다시 눌러주세요!");return;}
   saveNick();myRole="양래";closeM();resizeCanvas();
   targetKills=Math.max(1,parseInt(document.getElementById('goalIn').value)||3);killCount=0;paused=false;isSpectating=false;
   document.getElementById('titleScreen').style.display='none';document.getElementById('resultModal').style.display='none';document.getElementById('augModal').style.display='none';document.getElementById('game').style.display='block';
@@ -277,6 +282,7 @@ function pullNextFromQueue(){
   if(!run){run=true;requestAnimationFrame(loop);}
 }
 function joinViewer(r){
+  if(!qRef){alert("서버 연결 중입니다. 1초 뒤 다시 눌러주세요!");return;}
   saveNick();myRole=r;closeM();resizeCanvas();isSpectating=true;paused=false;
   document.getElementById('titleScreen').style.display='none';document.getElementById('resultModal').style.display='none';document.getElementById('augModal').style.display='none';document.getElementById('game').style.display='block';
   const myQRef=qRef.push({uid:myUid,name:myNick,role:r,ts:Date.now()});myQRef.onDisconnect().remove();
@@ -284,54 +290,58 @@ function joinViewer(r){
   if(!run){run=true;requestAnimationFrame(loop);}
 }
 
+  
+  function bindFB(){
   qRef.orderByChild("ts").on("value",snap=>{
-  queueList=[];snap.forEach(c=>{queueList.push({key:c.key,...c.val()});});
-  renderQueue();
-  if(myRole==="양래"&&run&&!paused&&(!activeUid||activeUid==="")&&queueList.length>0)pullNextFromQueue();
-});
-roomRef.on("value",snap=>{
-  const d=snap.val();if(!d||!run)return;
-  targetKills=d.targetKills||3;killCount=d.killCount||0;
-  if(d.status==="win"||d.status==="lose"){showEnd(d.status==="win");return;}
-  if(myRole!=="양래"){
-    paused=!!d.paused;
-    document.getElementById('augTitle').innerText='👑 양래가 증강을 선택 중입니다...';
-    document.getElementById('augSub').innerText='잠시 후 다음 라운드가 시작됩니다!';
-    document.getElementById('augModal').style.display=paused?'flex':'none';
-    if(d.boss){
-      boss.x=d.boss.nx*W;boss.y=d.boss.ny*H;boss.hp=d.boss.hp;boss.maxHp=d.boss.maxHp;boss.face=d.boss.face;boss.invul=d.boss.invul;
-      boss.weapon=wById(d.boss.wid);boss.shield=d.boss.shield||0;boss.doubleNext=!!d.boss.doubleNext;boss.missChance=d.boss.missChance||0;boss.nextStartDmg=d.boss.nextStartDmg||0;
-      renderAugTags();
-    }
-    weapons=(d.weapons||[]).map(w=>({x:w.nx*W,y:w.ny*H,type:wById(w.id),bob:0}));
-    telegraph=d.telegraph?{x:d.telegraph.nx*W,y:d.telegraph.ny*H,type:wById(d.telegraph.id)}:null;
+    queueList=[];snap.forEach(c=>{queueList.push({key:c.key,...c.val()});});
+    renderQueue();
+    if(myRole==="양래"&&run&&!paused&&(!activeUid||activeUid==="")&&queueList.length>0)pullNextFromQueue();
+  });
+  roomRef.on("value",snap=>{
+    const d=snap.val();if(!d||!run)return;
+    targetKills=d.targetKills||3;killCount=d.killCount||0;
+    if(d.status==="win"||d.status==="lose"){showEnd(d.status==="win");return;}
+    if(myRole!=="양래"){
+      paused=!!d.paused;
+      document.getElementById('augTitle').innerText='👑 양래가 증강을 선택 중입니다...';
+      document.getElementById('augSub').innerText='잠시 후 다음 라운드가 시작됩니다!';
+      document.getElementById('augModal').style.display=paused?'flex':'none';
+      if(d.boss){
+        boss.x=d.boss.nx*W;boss.y=d.boss.ny*H;boss.hp=d.boss.hp;boss.maxHp=d.boss.maxHp;boss.face=d.boss.face;boss.invul=d.boss.invul;
+        boss.weapon=wById(d.boss.wid);boss.shield=d.boss.shield||0;boss.doubleNext=!!d.boss.doubleNext;boss.missChance=d.boss.missChance||0;boss.nextStartDmg=d.boss.nextStartDmg||0;
+        renderAugTags();
+      }
+      weapons=(d.weapons||[]).map(w=>({x:w.nx*W,y:w.ny*H,type:wById(w.id),bob:0}));
+      telegraph=d.telegraph?{x:d.telegraph.nx*W,y:d.telegraph.ny*H,type:wById(d.telegraph.id)}:null;
 
-        const c=d.challenger;
-    if(c){
-      const wasActive=!isSpectating;isSpectating=(c.uid!==myUid);
-      if(wasActive&&isSpectating){alert('💀 탈락했습니다! 로비로 돌아갑니다.');exitG();return;}
-      if(!wasActive&&!isSpectating){challenger.x=W-80;challenger.y=H/2;challenger.hp=c.hp;challenger.maxHp=c.maxHp;challenger.weapon=null;challenger.weaponTimer=0;challenger.invul=1.0;}
-      else if(isSpectating){challenger.uid=c.uid;challenger.name=c.name;challenger.role=c.role;challenger.x=c.nx*W;challenger.y=c.ny*H;challenger.hp=c.hp;challenger.maxHp=c.maxHp;challenger.weapon=wById(c.wid);challenger.invul=c.invul;}
-      else{challenger.hp=c.hp;}
+            const c=d.challenger;
+      if(c){
+        const wasActive=!isSpectating;isSpectating=(c.uid!==myUid);
+        if(wasActive&&isSpectating){alert('💀 탈락했습니다! 로비로 돌아갑니다.');exitG();return;}
+        if(!wasActive&&!isSpectating){challenger.x=W-80;challenger.y=H/2;challenger.hp=c.hp;challenger.maxHp=c.maxHp;challenger.weapon=null;challenger.weaponTimer=0;challenger.invul=1.0;}
+        else if(isSpectating){challenger.uid=c.uid;challenger.name=c.name;challenger.role=c.role;challenger.x=c.nx*W;challenger.y=c.ny*H;challenger.hp=c.hp;challenger.maxHp=c.maxHp;challenger.weapon=wById(c.wid);challenger.invul=c.invul;}
+        else{challenger.hp=c.hp;}
+      }
+      updateAtkUI();
+    }else if(d.challenger&&d.challenger.uid===activeUid){
+      const c=d.challenger;challenger.x=c.nx*W;challenger.y=c.ny*H;challenger.face=c.face;challenger.weapon=wById(c.wid);
     }
-    updateAtkUI();
-  }else if(d.challenger&&d.challenger.uid===activeUid){
-    const c=d.challenger;challenger.x=c.nx*W;challenger.y=c.ny*H;challenger.face=c.face;challenger.weapon=wById(c.wid);
-  }
-  updateHUD();
-});
-roomRef.child("events").on("child_added",snap=>{
-  const ev=snap.val();if(!ev||Date.now()-ev.ts>3000)return;
-  if(ev.type==="swing")swingEffects.push({x:ev.nx*W,y:ev.ny*H,angle:ev.ang,color:ev.color,range:ev.range,timer:0.15});
-  if(ev.type==="dash")dashEffects.push({x:ev.nx*W,y:ev.ny*H,timer:0.22});
-  if(ev.type==="hit"){shakeTime=0.22;if((myRole==="양래"&&ev.target==="boss")||(myRole!=="양래"&&!isSpectating&&ev.target==="challenger"))flashTime=0.28;if(ev.txt)addFloatText(ev.nx*W,ev.ny*H-40,ev.txt,ev.color||"#facc15");}
-});
+    updateHUD();
+  });
+  roomRef.child("events").on("child_added",snap=>{
+    const ev=snap.val();if(!ev||Date.now()-ev.ts>3000)return;
+    if(ev.type==="swing")swingEffects.push({x:ev.nx*W,y:ev.ny*H,angle:ev.ang,color:ev.color,range:ev.range,timer:0.15});
+    if(ev.type==="dash")dashEffects.push({x:ev.nx*W,y:ev.ny*H,timer:0.22});
+    if(ev.type==="hit"){shakeTime=0.22;if((myRole==="양래"&&ev.target==="boss")||(myRole!=="양래"&&!isSpectating&&ev.target==="challenger"))flashTime=0.28;if(ev.txt)addFloatText(ev.nx*W,ev.ny*H-40,ev.txt,ev.color||"#facc15");}
+  });
+  roomRef.child("pickIdx").on("value",s=>{const i=s.val();if(myRole==="양래"&&i!==null&&weapons[i]){weapons.splice(i,1);roomRef.child("weapons").set(weapons.map(w=>({nx:w.x/W,ny:w.y/H,id:w.type.id})));roomRef.child("pickIdx").remove();}});
+}
 
-  function pushEv(obj){roomRef.child("events").push({...obj,ts:Date.now()});}
+  function pushEv(obj){if(roomRef)roomRef.child("events").push({...obj,ts:Date.now()});}
 function updateHUD(){document.getElementById('rtxt').innerText=(isConn?'🟢 ':'🔴 ')+'처치: '+killCount+' / '+targetKills+'명';document.getElementById('specBanner').style.display=isSpectating?'block':'none';}
-function endRoom(win){if(myRole==="양래")roomRef.child("status").set(win?"win":"lose");showEnd(win);}
+function endRoom(win){if(myRole==="양래"&&roomRef)roomRef.child("status").set(win?"win":"lose");showEnd(win);}
 function showEnd(win){run=false;paused=false;document.getElementById('augModal').style.display='none';document.getElementById('resTitle').innerText=win?'🎉 양래 최종 승리!':'💀 양래 패배!';document.getElementById('resDesc').innerText=win?('목표 시청자 '+targetKills+'명을 모두 물리쳤습니다!'):('목표 달성 실패! 양래가 잡은 시청자 수: '+killCount+'명');document.getElementById('resultModal').style.display='flex';}
-function exitG(){run=false;paused=false;qRef.orderByChild("uid").equalTo(myUid).once("value",s=>s.forEach(c=>c.ref.remove()));document.getElementById('game').style.display='none';document.getElementById('resultModal').style.display='none';document.getElementById('augModal').style.display='none';document.getElementById('titleScreen').style.display='flex';}
+function exitG(){run=false;paused=false;if(qRef)qRef.orderByChild("uid").equalTo(myUid).once("value",s=>s.forEach(c=>c.ref.remove()));document.getElementById('game').style.display='none';document.getElementById('resultModal').style.display='none';document.getElementById('augModal').style.display='none';document.getElementById('titleScreen').style.display='flex';}
 function triggerDash(ent){if(ent.dashCool>0||ent.dashTime>0||ent.lockTime>0||paused)return;ent.dashTime=0.16;ent.dashCool=2.5;ent.dashAng=ent.face;dashEffects.push({x:ent.x,y:ent.y,timer:0.22});pushEv({type:"dash",nx:ent.x/W,ny:ent.y/H});}
 function doDash(e){if(e){e.preventDefault();e.stopPropagation();}if(!run||isSpectating||paused)return;triggerDash(myRole==="양래"?boss:challenger);}
 function startSwing(attacker,defender){if(!attacker.weapon||attacker.pendingAtk||attacker.lockTime>0||paused)return;const ang=attacker.face!==undefined?attacker.face:Math.atan2(defender.y-attacker.y,defender.x-attacker.x);attacker.pendingAtk={timer:0.3,angle:ang,weapon:attacker.weapon,target:defender,range:attacker.weapon.range};attacker.weapon=null;attacker.weaponTimer=0;updateAtkUI();}
@@ -349,8 +359,8 @@ function startSwing(attacker,defender){if(!attacker.weapon||attacker.pendingAtk|
     const nhp=Math.max(0,defender.hp-dmg);defender.hp=nhp;defender.invul=0.5;
     defender.x=Math.max(45,Math.min(W-45,defender.x+Math.cos(ang)*50));defender.y=Math.max(55,Math.min(H-45,defender.y+Math.sin(ang)*50));
     shakeTime=0.22;flashTime=0.28;const tKey=defender===boss?"boss":"challenger";
-    roomRef.child(tKey+"/hp").set(nhp);pushEv({type:"hit",target:tKey,nx:defender.x/W,ny:defender.y/H,txt:ft,color:fc});
-    if(tKey==="challenger"&&nhp<=0&&myRole==="양래"){killCount++;if(boss.hp<boss.maxHp)boss.hp+=1;roomRef.update({killCount:killCount,"boss/hp":boss.hp});updateHUD();if(killCount>=targetKills){endRoom(true);return;}openAugSelect();}
+    if(roomRef)roomRef.child(tKey+"/hp").set(nhp);pushEv({type:"hit",target:tKey,nx:defender.x/W,ny:defender.y/H,txt:ft,color:fc});
+    if(tKey==="challenger"&&nhp<=0&&myRole==="양래"){killCount++;if(boss.hp<boss.maxHp)boss.hp+=1;if(roomRef)roomRef.update({killCount:killCount,"boss/hp":boss.hp});updateHUD();if(killCount>=targetKills){endRoom(true);return;}openAugSelect();}
     else if(tKey==="boss"&&nhp<=0){endRoom(false);}
   }
 }
@@ -358,7 +368,7 @@ function swingWeapon(e){if(e){e.preventDefault();e.stopPropagation();}if(!run||i
 window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if(e.code==='Space')swingWeapon(e);if(e.key==='Shift')doDash(e);});
 window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 
-  const joy=document.getElementById('joy'),knob=document.getElementById('knob');
+const joy=document.getElementById('joy'),knob=document.getElementById('knob');
 joy.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();if(joyId===null&&!paused){const t=e.changedTouches[0];joyId=t.identifier;moveJ(t);}},{passive:false});
 joy.addEventListener('touchmove',e=>{e.preventDefault();e.stopPropagation();for(let i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===joyId&&!paused){moveJ(e.changedTouches[i]);break;}}},{passive:false});
 function resetJ(e){for(let i=0;i<e.changedTouches.length;i++){if(e.changedTouches[i].identifier===joyId){joyId=null;jx=0;jy=0;knob.style.transform='translate(0px,0px)';break;}}}
@@ -372,11 +382,10 @@ function moveEnt(ent,vx,vy,dt){
   const baseSpd=Math.max(2.4,Math.min(W,H)*0.0045);
   if(ent.dashTime>0){ent.dashTime-=dt;ent.x=Math.max(45,Math.min(W-45,ent.x+Math.cos(ent.dashAng)*baseSpd*3.2));ent.y=Math.max(55,Math.min(H-45,ent.y+Math.sin(ent.dashAng)*baseSpd*3.2));ent.walk+=0.45;ent.tilt=Math.sin(ent.walk)*0.22;ent.bob=6;}
   else{const l=Math.hypot(vx,vy);if(l>0.05){if(l>1){vx/=l;vy/=l;}ent.face=Math.atan2(vy,vx);ent.x=Math.max(45,Math.min(W-45,ent.x+vx*baseSpd));ent.y=Math.max(55,Math.min(H-45,ent.y+vy*baseSpd));ent.walk+=0.2;ent.tilt=Math.sin(ent.walk)*0.16;ent.bob=Math.abs(Math.sin(ent.walk))*4;}else{ent.walk=0;ent.tilt*=0.7;ent.bob*=0.7;}}
-  if(!ent.weapon&&!ent.pendingAtk){for(let i=weapons.length-1;i>=0;i--){if(Math.hypot(ent.x-weapons[i].x,ent.y-weapons[i].y)<46){ent.weapon=weapons[i].type;ent.weaponTimer=4.0;weapons.splice(i,1);if(myRole==="양래")roomRef.child("weapons").set(weapons.map(w=>({nx:w.x/W,ny:w.y/H,id:w.type.id})));else roomRef.child("pickIdx").set(i);updateAtkUI();break;}}}
+  if(!ent.weapon&&!ent.pendingAtk){for(let i=weapons.length-1;i>=0;i--){if(Math.hypot(ent.x-weapons[i].x,ent.y-weapons[i].y)<46){ent.weapon=weapons[i].type;ent.weaponTimer=4.0;weapons.splice(i,1);if(roomRef){if(myRole==="양래")roomRef.child("weapons").set(weapons.map(w=>({nx:w.x/W,ny:w.y/H,id:w.type.id})));else roomRef.child("pickIdx").set(i);}updateAtkUI();break;}}}
 }
 
-roomRef.child("pickIdx").on("value",s=>{const i=s.val();if(myRole==="양래"&&i!==null&&weapons[i]){weapons.splice(i,1);roomRef.child("weapons").set(weapons.map(w=>({nx:w.x/W,ny:w.y/H,id:w.type.id})));roomRef.child("pickIdx").remove();}});
-function drawWeaponVisual(wType,x,y,size){if(!wType)return;const wi=wType.img;if(wi&&!wi.failed&&wi.complete&&wi.naturalWidth>0){const r=wi.naturalWidth/wi.naturalHeight,h=size,w=h*r;ctx.drawImage(wi,x-w/2,y-h/2,w,h);}else{ctx.font=Math.round(size*0.7)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(wType.icon,x,y+2);}}
+  function drawWeaponVisual(wType,x,y,size){if(!wType)return;const wi=wType.img;if(wi&&!wi.failed&&wi.complete&&wi.naturalWidth>0){const r=wi.naturalWidth/wi.naturalHeight,h=size,w=h*r;ctx.drawImage(wi,x-w/2,y-h/2,w,h);}else{ctx.font=Math.round(size*0.7)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(wType.icon,x,y+2);}}
 function drawEnt(ent,imgKey){
   if(ent.pendingAtk){const p=1-(ent.pendingAtk.timer/0.3);ctx.save();ctx.translate(ent.x,ent.y);ctx.rotate(ent.face);ctx.fillStyle='rgba(255,255,255,0.22)';ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,ent.pendingAtk.range*p,-0.85,0.85);ctx.closePath();ctx.fill();ctx.strokeStyle=ent.pendingAtk.weapon.color;ctx.lineWidth=2;ctx.stroke();ctx.restore();}
   const charH=Math.max(62,Math.min(W,H)*0.13);
@@ -397,13 +406,13 @@ function drawEnt(ent,imgKey){
   let vx=jx,vy=jy;if(keys['arrowleft']||keys['a'])vx-=1;if(keys['arrowright']||keys['d'])vx+=1;if(keys['arrowup']||keys['w'])vy-=1;if(keys['arrowdown']||keys['s'])vy+=1;
   if(myRole==="양래"){
     spawnTimer+=dt;
-    if(spawnTimer>=3.5&&!telegraph&&weapons.length<4){const wType=WEAPONS[Math.floor(Math.random()*WEAPONS.length)];telegraph={x:130+Math.random()*(W-260),y:95+Math.random()*(H-190),type:wType};roomRef.child("telegraph").set({nx:telegraph.x/W,ny:telegraph.y/H,id:wType.id});}
-    if(spawnTimer>=5.0){if(telegraph){weapons.push({x:telegraph.x,y:telegraph.y,type:telegraph.type,bob:0});telegraph=null;roomRef.update({telegraph:null,weapons:weapons.map(w=>({nx:w.x/W,ny:w.y/H,id:w.type.id}))});}spawnTimer=0;}
+    if(spawnTimer>=3.5&&!telegraph&&weapons.length<4){const wType=WEAPONS[Math.floor(Math.random()*WEAPONS.length)];telegraph={x:130+Math.random()*(W-260),y:95+Math.random()*(H-190),type:wType};if(roomRef)roomRef.child("telegraph").set({nx:telegraph.x/W,ny:telegraph.y/H,id:wType.id});}
+    if(spawnTimer>=5.0){if(telegraph){weapons.push({x:telegraph.x,y:telegraph.y,type:telegraph.type,bob:0});telegraph=null;if(roomRef)roomRef.update({telegraph:null,weapons:weapons.map(w=>({nx:w.x/W,ny:w.y/H,id:w.type.id}))});}spawnTimer=0;}
     moveEnt(boss,vx,vy,dt);
-    if(now-lastSync>55){lastSync=now;roomRef.child("boss").update({nx:boss.x/W,ny:boss.y/H,hp:boss.hp,maxHp:boss.maxHp,wid:boss.weapon?boss.weapon.id:"",face:boss.face,invul:boss.invul,shield:boss.shield,doubleNext:boss.doubleNext,missChance:boss.missChance,nextStartDmg:boss.nextStartDmg});}
+    if(now-lastSync>55&&roomRef){lastSync=now;roomRef.child("boss").update({nx:boss.x/W,ny:boss.y/H,hp:boss.hp,maxHp:boss.maxHp,wid:boss.weapon?boss.weapon.id:"",face:boss.face,invul:boss.invul,shield:boss.shield,doubleNext:boss.doubleNext,missChance:boss.missChance,nextStartDmg:boss.nextStartDmg});}
   }else if(!isSpectating){
     moveEnt(challenger,vx,vy,dt);
-    if(now-lastSync>55){lastSync=now;roomRef.child("challenger").update({nx:challenger.x/W,ny:challenger.y/H,face:challenger.face,wid:challenger.weapon?challenger.weapon.id:""});}
+    if(now-lastSync>55&&roomRef){lastSync=now;roomRef.child("challenger").update({nx:challenger.x/W,ny:challenger.y/H,face:challenger.face,wid:challenger.weapon?challenger.weapon.id:""});}
   }
 
       updateAtkUI();ctx.save();ctx.clearRect(0,0,W,H);
@@ -422,5 +431,3 @@ function toggleFS(){const e=document.documentElement;if(!document.fullscreenElem
 </body>
 </html>
 
-  
-  
