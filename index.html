@@ -12,6 +12,9 @@
 html,body{background:#090d16;font-family:sans-serif;height:100%;width:100%;overflow:hidden;position:fixed;inset:0;touch-action:none}
 #titleScreen{position:absolute;inset:0;background:#fff url('title.png') center/cover no-repeat;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;padding-bottom:45px;z-index:5}
 .overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.82) 0%,rgba(0,0,0,.2) 50%,transparent 100%);z-index:0}
+.nick-box{position:absolute;top:16px;right:16px;z-index:2;background:rgba(15,23,42,.85);border:2px solid #38bdf8;border-radius:14px;padding:8px 12px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 12px rgba(0,0,0,.5)}
+.nick-label{color:#38bdf8;font-size:12px;font-weight:bold;white-space:nowrap}
+.nick-in{width:115px;padding:6px 8px;border-radius:8px;border:1px solid #64748b;background:#0f172a;color:#fff;font-size:13px;font-weight:bold;outline:none;user-select:text;-webkit-user-select:text}
 .box{position:relative;z-index:1;padding:10px 20px;display:flex;flex-direction:column;align-items:center}
 .badge{background:#f43f5e;color:#fff;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:bold;margin-bottom:8px}
 h1{font-size:clamp(30px,7vw,50px);font-weight:900;color:#fff;margin-bottom:16px;text-shadow:0 3px 10px #000}
@@ -55,6 +58,10 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 <body>
 <div id="titleScreen">
   <div class="overlay"></div>
+  <div class="nick-box">
+    <span class="nick-label">🏷️ 닉네임</span>
+    <input type="text" id="nickInput" class="nick-in" maxlength="8" placeholder="닉네임 입력" oninput="saveNick()">
+  </div>
   <div class="box">
     <div class="badge">PC · MOBILE 시참 대전</div>
     <h1>양래 아레나💥</h1>
@@ -115,7 +122,10 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
   <button id="atkBtn" ontouchstart="swingWeapon(event)" onclick="swingWeapon(event)">무기 없음</button>
 </div>
 <script>
-const PW="1234";let myRole="탄농이",run=false,targetKills=3,killCount=0,isSpectating=false,queue=[];
+const PW="1234";let myRole="탄농이",myNick="시청자",run=false,targetKills=3,killCount=0,isSpectating=false,queue=[];
+const savedNick=localStorage.getItem('yangrae_nick');
+if(savedNick){document.getElementById('nickInput').value=savedNick;myNick=savedNick;}
+function saveNick(){const v=document.getElementById('nickInput').value.trim();localStorage.setItem('yangrae_nick',v);myNick=v||'시청자';}
 function loadSmartImg(c){const i=new Image();let x=0;i.onerror=function(){x++;if(x<c.length)i.src=c[x];};i.src=c[0];return i;}
 const bg=loadSmartImg(["arena_bg.png","arena_bg.jpg","Arena_bg.png","Arena_bg.jpg"]);
 const imgs={
@@ -147,16 +157,16 @@ function renderQueue(){
   queue.slice(0,4).forEach((q,idx)=>{
     const div=document.createElement('div');div.className='qitem'+(q.isMe?' me':'');
     const src=q.role==='촛농이'?imgs['촛농이'].src:imgs['탄농이'].src;
-    div.innerHTML='<img class="qavatar" src="'+src+'" onerror="this.style.display=\'none\'"><span>'+(idx+1)+'. '+q.name+'</span>';
+    div.innerHTML='<img class="qavatar" src="'+src+'" onerror="this.style.display=\'none\'"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(idx+1)+'. '+q.name+'</span>';
     ql.appendChild(div);
   });
 }
-function openM(){document.getElementById('modal').style.display='flex';document.getElementById('err').style.display='none';document.getElementById('pwin').value='';}
+function openM(){saveNick();document.getElementById('modal').style.display='flex';document.getElementById('err').style.display='none';document.getElementById('pwin').value='';}
 function closeM(){document.getElementById('modal').style.display='none';}
 function checkPW(){if(document.getElementById('pwin').value===PW)startG('양래');else document.getElementById('err').style.display='block';}
 function resetPositions(){boss.x=80;boss.y=H/2;boss.invul=1.0;boss.dashTime=0;boss.lockTime=0;boss.pendingAtk=null;challenger.x=W-80;challenger.y=H/2;challenger.hp=3;challenger.maxHp=3;challenger.weapon=null;challenger.weaponTimer=0;challenger.invul=1.0;challenger.dashTime=0;challenger.lockTime=0;challenger.pendingAtk=null;}
 function startG(r){
-  myRole=r;closeM();resizeCanvas();
+  saveNick();myRole=r;closeM();resizeCanvas();
   targetKills=Math.max(1,parseInt(document.getElementById('goalIn').value)||3);killCount=0;
   document.getElementById('titleScreen').style.display='none';document.getElementById('resultModal').style.display='none';document.getElementById('game').style.display='block';
   boss={name:"양래",x:80,y:H/2,hp:3,maxHp:5,weapon:null,weaponTimer:0,walk:0,tilt:0,bob:0,invul:0,face:0,dashTime:0,dashCool:0,dashAng:0,lockTime:0,pendingAtk:null};
@@ -167,7 +177,7 @@ function startG(r){
     spawnNextChallenger();
   }else{
     isSpectating=true;
-    queue=[{name:"시청자1",role:"탄농이",isMe:false},{name:"나("+r+")",role:r,isMe:true},{name:"시청자3",role:"촛농이",isMe:false}];
+    queue=[{name:"시청자1",role:"탄농이",isMe:false},{name:myNick,role:r,isMe:true},{name:"시청자3",role:"촛농이",isMe:false}];
     challenger={name:"시청자1",role:"탄농이",x:W-80,y:H/2,hp:3,maxHp:3,weapon:null,weaponTimer:0,walk:0,tilt:0,bob:0,invul:0,face:Math.PI,dashTime:0,dashCool:0,dashAng:Math.PI,lockTime:0,pendingAtk:null,isBot:true,aiTimer:0,aiVx:0,aiVy:0};
   }
   updateHUD();renderQueue();updateAtkUI();lastTime=performance.now();
@@ -217,7 +227,7 @@ function resolveHit(attacker,atk){
     resetPositions();spawnNextChallenger();
   }else if(boss.hp<=0){showEnd(false);}
 }
-function swingWeapon(e){if(e){e.preventDefault();e.stopPropagation();}if(!run||isSpectating)return;if(myRole==="양래")startSwing(boss,challenger);else startSwing(challenger,boss);}
+  function swingWeapon(e){if(e){e.preventDefault();e.stopPropagation();}if(!run||isSpectating)return;if(myRole==="양래")startSwing(boss,challenger);else startSwing(challenger,boss);}
 window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if(e.code==='Space')swingWeapon(e);if(e.key==='Shift')doDash(e);});
 window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 const joy=document.getElementById('joy'),knob=document.getElementById('knob');
@@ -299,7 +309,7 @@ function drawEnt(ent,imgKey){
   ctx.restore();
   let hearts='';for(let i=0;i<ent.hp;i++)hearts+='❤️';for(let i=ent.hp;i<ent.maxHp;i++)hearts+='🖤';
   ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText(hearts,ent.x,ent.y-charH*0.85);
-  ctx.font='bold 14px sans-serif';ctx.fillStyle='rgba(0,0,0,0.65)';ctx.fillRect(ent.x-40,ent.y-charH*0.72-14,80,20);
+  ctx.font='bold 14px sans-serif';ctx.fillStyle='rgba(0,0,0,0.65)';ctx.fillRect(ent.x-44,ent.y-charH*0.72-14,88,20);
   ctx.fillStyle=imgKey==='양래'?'#fda4af':'#fff';ctx.fillText(ent.name,ent.x,ent.y-charH*0.72);
 }
 function loop(now){
@@ -360,3 +370,4 @@ function toggleFS(){const e=document.documentElement;if(!document.fullscreenElem
 </script>
 </body>
 </html>
+
