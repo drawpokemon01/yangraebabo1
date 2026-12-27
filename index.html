@@ -551,14 +551,28 @@ async function executeAttackHit() {
     for (const t of Object.values(room.players || {}).filter(p => p?.alive && p.id !== myId)) {
       if ((mode === "team" && t.team === mp.team) || (mode === "boss" && t.id !== room.bossId)) continue;
       const isTargetBoss = (mode === "boss" && t.id === room.bossId);
-      const hitRadius = isTargetBoss ? (PLAYER_R * 2.5) : (PLAYER_R * 0.9);
-      const dx = t.x - localMe.x, dy = t.y - localMe.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist > ATK_RANGE + hitRadius) continue;
-      let df = Math.atan2(dy, dx) - localMe.angle;
-      while (df > Math.PI) df -= Math.PI * 2;
-      while (df < -Math.PI) df += Math.PI * 2;
-      if (!(isTargetBoss && dist <= hitRadius + 30) && Math.abs(df) > (isTargetBoss ? 1.1 : 0.85)) continue;
+      let isHit = false;
+      if (isTargetBoss) {
+        const bIsHost = (t.id === room.host?.id);
+        const bSize = (bIsHost ? HOST_CHAR_SIZE : CHAL_CHAR_SIZE) * 2.5;
+        const bim = imgs[t.char || (bIsHost ? "yangrae" : "tannong")];
+        const r = (bim?.ok && bim.naturalWidth > 0) ? (bim.naturalWidth / bim.naturalHeight) : 1;
+        let dw = bSize, dh = bSize;
+        if (r >= 1) dh = bSize / r; else dw = bSize * r;
+        const halfW = dw / 2, halfH = dh / 2;
+        const closestX = Math.max(t.x - halfW, Math.min(localMe.x, t.x + halfW));
+        const closestY = Math.max(t.y - halfH, Math.min(localMe.y, t.y + halfH));
+        if (Math.hypot(closestX - localMe.x, closestY - localMe.y) <= ATK_RANGE) isHit = true;
+      } else {
+        const dx = t.x - localMe.x, dy = t.y - localMe.y;
+        if (Math.hypot(dx, dy) <= ATK_RANGE + PLAYER_R * 0.9) {
+          let df = Math.atan2(dy, dx) - localMe.angle;
+          while (df > Math.PI) df -= Math.PI * 2;
+          while (df < -Math.PI) df += Math.PI * 2;
+          if (Math.abs(df) <= 0.85) isHit = true;
+        }
+      }
+      if (!isHit) continue;
       t.hp = Math.max(0, Number(t.hp ?? 1) - 1);
       t.alive = t.hp > 0;
       sfx.hit(); shakeMag = 12; triggerHitFlash();
@@ -633,17 +647,13 @@ function renderLoop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000); lastTime = now; updateLocal(dt);
   const mode = getCurMode(), isWide = (mode === "team" || mode === "boss"), zone = getZone(), tLeft = getTimeLeft();
   ctx.save(); ctx.fillStyle = "#064e3b"; ctx.fillRect(0, 0, cv.width, cv.height);
-  let scale, camX = ARENA_W / 2, camY = ARENA_H / 2;
-  if (amIBoss()) {
-    scale = Math.min(cv.width / ARENA_W, cv.height / ARENA_H) * 0.95;
-    camX = ARENA_W / 2;
-    camY = ARENA_H / 2;
-  } else if (isWide) {
-    scale = Math.max(cv.width / ARENA_W, cv.height / ARENA_H) * 1.15;
-    camX = localMe.x;
-    camY = localMe.y;
-  } else {
-    scale = Math.min(cv.width / ARENA_W, cv.height / ARENA_H);
+  const baseScale = Math.min(cv.width / ARENA_W, cv.height / ARENA_H);
+  let scale = baseScale, camX = ARENA_W / 2, camY = ARENA_H / 2;
+  if (mode === "boss") {
+    if (amIBoss()) { scale = baseScale * 0.96; camX = ARENA_W / 2; camY = ARENA_H / 2; }
+    else { scale = baseScale * 1.2; camX = localMe.x; camY = localMe.y; }
+  } else if (mode === "team") {
+    scale = baseScale * 1.2; camX = localMe.x; camY = localMe.y;
   }
   const ox = cv.width / 2 - camX * scale + (Math.random() - 0.5) * shakeMag, oy = cv.height / 2 - camY * scale + (Math.random() - 0.5) * shakeMag;
   lastCam.scale = scale; lastCam.ox = ox; lastCam.oy = oy; ctx.translate(ox, oy); ctx.scale(scale, scale);
@@ -709,18 +719,13 @@ function drawPlayer(x, y, p, isHost, facingAngle, borderColor, isBoss) {
   const im = imgs[p.char || (isHost ? "yangrae" : "tannong")];
   if (im?.ok && im.naturalWidth > 0) {
     const r = im.naturalWidth / im.naturalHeight; let dw = ms, dh = ms; if (r >= 1) dh = ms / r; else dw = ms * r;
-    if (borderColor) {
-      const o = isBoss ? 6 : 3.5; ctx.save(); ctx.shadowColor = borderColor; ctx.shadowBlur = isBoss ? 10 : 6;
-      [[-o,0],[o,0],[0,-o],[0,o],[-o,-o],[o,-o],[-o,o],[o,o]].forEach(([ox, oy]) => {
-        ctx.drawImage(im, -dw / 2 + ox, -dh / 2 + oy, dw, dh);
-      });
-      ctx.restore();
-    }
+    if (borderColor) { ctx.shadowColor = borderColor; ctx.shadowBlur = isBoss ? 14 : 8; }
     ctx.drawImage(im, -dw / 2, -dh / 2, dw, dh);
+    ctx.shadowBlur = 0;
   } else {
     ctx.beginPath(); ctx.arc(0, 0, PLAYER_R * (isBoss ? 2.5 : (isWide ? 0.6 : 1)), 0, Math.PI * 2);
     ctx.fillStyle = isHost ? "#e11d48" : "#38bdf8"; ctx.fill();
-    if (borderColor) { ctx.strokeStyle = borderColor; ctx.lineWidth = isBoss ? 10 : 5; ctx.stroke(); }
+    if (borderColor) { ctx.strokeStyle = borderColor; ctx.lineWidth = isBoss ? 8 : 4; ctx.stroke(); }
   }
   ctx.restore();
   const w = room?.weapon, k = isHost ? "host" : "challenger";
