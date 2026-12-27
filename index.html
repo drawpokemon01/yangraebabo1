@@ -242,7 +242,10 @@
     <button class="ebtn" onclick="sendEmote('👍')">👍</button>
   </div>
 </div>
-<script>
+
+
+
+ <script>
 const DB_URL = "https://yangraebabo2-default-rtdb.firebaseio.com";
 const MAX_PLAYERS = 9, ARENA_W = 1000, ARENA_H = 600, ROUND_TIME = 30, SHRINK_START = 15, MAX_SHRINK_RATIO = 0.58;
 const TEAM_SHRINK_START = 60, TEAM_MAX_SHRINK_RATIO = 0.45;
@@ -372,7 +375,36 @@ async function hostStartMatch() {
   await fb("room", "PATCH", { status: "playing", roundStart: now, kills: 0, paused: false, augChoices: null, winner: null, winText: null, bossDamage: null, bossSkill: null, players: mode === "normal" ? null : players, "host/hp": (mode === "boss" && room.bossId === room.host.id) ? bHp : 3, "host/maxHp": (mode === "boss" && room.bossId === room.host.id) ? bHp : 5 });
   document.getElementById("lobbyModal").style.display = "none";
 }
-async function returnToLobby() { initAudio(); pendingBossSkill = null; document.getElementById("resultModal").style.display = "none"; if (role === "host" && room) await fb("room", "PATCH", { status: "waiting", paused: false, augChoices: null, challenger: null, bossSkill: null, bossDamage: null, kills: 0, "weapon/state": "idle", "weapon/holder": null }); openLobbyUI(); updateLobbyUI(); }
+async function returnToLobby() {
+  initAudio();
+  pendingBossSkill = null;
+  document.getElementById("resultModal").style.display = "none";
+  const now = Date.now();
+  if (role === "host" && room) {
+    await fb("room", "PATCH", {
+      status: "waiting",
+      paused: false,
+      augChoices: null,
+      challenger: null,
+      players: null,
+      bossSkill: null,
+      bossDamage: null,
+      kills: 0,
+      winner: null,
+      winText: null,
+      weapon: { state: "idle", type: "w1", x: 500, y: 300, timer: 0, holder: null, holdLeft: 0 }
+    });
+  } else if (role === "viewer") {
+    wasChallenger = false;
+    const entry = { id: myId, nick: myNick || "익명", char: myChar || "tannong", ping: now, joinedAt: now };
+    queue[myId] = entry;
+    await fb(`queue/${myId}`, "PUT", entry).catch(() => {});
+  }
+  openLobbyUI();
+  updateLobbyUI();
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(syncLoop, 80);
+}
 async function createHostRoom() {
   initAudio(); saveNick();
   const pw = document.getElementById("pwIn").value.trim(), goal = Math.max(1, Math.min(20, parseInt(document.getElementById("goalIn").value) || 3));
@@ -391,7 +423,7 @@ async function joinViewer(charKey) {
   } catch (e) { showErr("서버 연결 실패: " + e.message); }
 }
 function startGame() { initAudio(); closeM(); document.getElementById("titleScreen").style.display = "none"; document.getElementById("resultModal").style.display = "none"; document.getElementById("game").style.display = "block"; if (room?.status === "waiting") { openLobbyUI(); updateLobbyUI(); } else document.getElementById("lobbyModal").style.display = "none"; inGame = true; lastTime = performance.now(); clearInterval(heartbeatTimer); heartbeatTimer = setInterval(sendHeartbeatAndQueue, HEARTBEAT_MS); syncLoop(); cancelAnimationFrame(rafId); rafId = requestAnimationFrame(renderLoop); }
-async function sendHeartbeatAndQueue() { if (!inGame) return; const now = Date.now(); try { if (role === "host") fb("room/host/ping", "PUT", now).catch(() => {}); else if (room?.challenger?.id === myId) fb("room/challenger/ping", "PUT", now).catch(() => {}); else if (queue[myId]) fb(`queue/${myId}/ping`, "PUT", now).catch(() => {}); queue = (await fb("queue", "GET")) || {}; if (room?.status === "waiting") updateLobbyUI(); } catch (_) {} }
+async function sendHeartbeatAndQueue() { if (!inGame) return; const now = Date.now(); try { if (role === "host") fb("room/host/ping", "PUT", now).catch(() => {}); else if (room?.challenger?.id === myId) fb("room/challenger/ping", "PUT", now).catch(() => {}); else if (queue[myId]) fb(`queue/${myId}/ping`, "PUT", now).catch(() => {}); queue = (await fb("queue", "GET")) || {}; if (room?.status === "waiting" || document.getElementById("lobbyModal").style.display === "flex") updateLobbyUI(); } catch (_) {} }
 async function leaveGame() {
   if (!inGame) { ["lobbyModal","resultModal","game"].forEach(id => document.getElementById(id).style.display = "none"); document.getElementById("titleScreen").style.display = "flex"; return; }
   inGame = false; pendingBossSkill = null; clearTimeout(syncTimer); clearInterval(heartbeatTimer); cancelAnimationFrame(rafId);
@@ -407,6 +439,20 @@ async function syncLoop() {
     if (role === "viewer" && room.kicked?.[myId]) { fb(`room/kicked/${myId}`, "DELETE").catch(() => {}); showResult("추방됨", "방장(양래)에 의해 방에서 추방되었습니다.", true); return; }
     if (room.status === "waiting") { openLobbyUI(); updateLobbyUI(); if (inGame) syncTimer = setTimeout(syncLoop, 180); return; }
     if (room.status === "playing") { document.getElementById("lobbyModal").style.display = "none"; document.getElementById("resultModal").style.display = "none"; }
+    if (room.status === "ended") {
+      const resOpen = document.getElementById("resultModal").style.display === "flex";
+      const lobbyOpen = document.getElementById("lobbyModal").style.display === "flex";
+      if (!resOpen && !lobbyOpen) {
+        showResult(
+          room.winner === "host" ? "👑 양래 승리!" : (room.winner === "boss" ? "🦖 보스 승리!" : "🎉 승리!"),
+          room.winText || `최종 처치: ${room.kills || 0} / ${room.goal || 3}`,
+          false
+        );
+      }
+      if (lobbyOpen) updateLobbyUI();
+      if (inGame) syncTimer = setTimeout(syncLoop, 200);
+      return;
+    }
     if (room.emote?.ts > lastEmoteTs) { lastEmoteTs = room.emote.ts; flyingEmotes.push({ emoji: room.emote.emoji || "😂", nick: room.emote.nick || "", x: room.emote.x || 500, y: ARENA_H - 40, life: 1.8 }); }
     if (room.weapon?.state === "spawned" && prevWeaponState !== "spawned") weaponSpawnAnim = 1.0; prevWeaponState = room.weapon?.state || "idle";
     if (room.host) { interp.host.tx = room.host.x; interp.host.ty = room.host.y; }
@@ -421,7 +467,6 @@ async function syncLoop() {
       if (!room.paused && (role === "host" || amIC)) { const rx = Math.round(localMe.x), ry = Math.round(localMe.y), ra = Number(localMe.angle.toFixed(1)); if (rx !== lastSentX || ry !== lastSentY || ra !== lastSentAngle) { lastSentX = rx; lastSentY = ry; lastSentAngle = ra; fb(role === "host" ? "room/host" : "room/challenger", "PATCH", { x: rx, y: ry, angle: ra, ping: now }).catch(() => {}); } }
     } else if (room.players?.[myId]?.alive) { const rx = Math.round(localMe.x), ry = Math.round(localMe.y), ra = Number(localMe.angle.toFixed(1)); if (rx !== lastSentX || ry !== lastSentY || ra !== lastSentAngle) { lastSentX = rx; lastSentY = ry; lastSentAngle = ra; fb(`room/players/${myId}`, "PATCH", { x: rx, y: ry, angle: ra }).catch(() => {}); } }
     updateHUD(amIC);
-    if (room.status === "ended") { showResult(room.winner === "host" ? "👑 양래 승리!" : (room.winner === "boss" ? "🦖 보스 승리!" : "🎉 승리!"), room.winText || `최종 처치: ${room.kills || 0} / ${room.goal || 3}`, false); return; }
   } catch (_) { updateNetBadge(-1); }
   if (inGame) syncTimer = setTimeout(syncLoop, 55);
 }
@@ -589,12 +634,17 @@ async function executeAttackHit() {
           await fb("room", "PATCH", { status: "ended", winner: "challenger", winText: "🎉 도전자가 보스를 처치했습니다!" });
         }
       } else if (mode === "team" && !t.alive) {
-        const at = new Set(Object.values(room.players).filter(p => p?.alive).map(p => p.team));
-        if (at.size <= 1) {
-          const wt = [...at][0] || mp.team;
+        const alivePlayers = Object.values(room.players).filter(p => p?.alive && p.id !== t.id);
+        const at = new Set(alivePlayers.map(p => p.team || p.id));
+        if (alivePlayers.length <= 1 || at.size <= 1) {
+          const wt = alivePlayers[0]?.team || mp.team;
           const ns = Object.values(room.players).filter(p => p?.team === wt).map(p => p.nick).join(", ");
           sfx.kill();
-          await fb("room", "PATCH", { status: "ended", winner: "team", winText: `🏆 ${TEAM_NAMES[wt]||wt} 승리!\n팀원: ${ns}` });
+          await fb("room", "PATCH", {
+            status: "ended",
+            winner: "team",
+            winText: `🏆 ${TEAM_NAMES[wt] || wt} 승리!\n팀원: ${ns}`
+          });
         }
       }
     }
