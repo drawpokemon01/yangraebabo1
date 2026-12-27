@@ -342,7 +342,7 @@
       <button class="btn2" onclick="toggleFS()">🖥️ 전체화면 전환</button>
     </div>
   </div>
-  <p class="guide">PC: WASD/방향키 이동 · Space 공격 · Shift 대쉬(보스: 1~4 스킬) | 모바일: 터치 버튼</p>
+  <p class="guide">PC: WASD/방향키 이동 · Space 공격 · Shift 대쉬(보스: 1~4 스킬 후 화면 클릭) | 모바일: 터치</p>
 </div>
 
 <!-- 입장 모달 -->
@@ -502,12 +502,12 @@ const ROUND_TIME = 30;
 const SHRINK_START = 15;
 const MAX_SHRINK_RATIO = 0.58;
 const TEAM_SHRINK_START = 60;
-const TEAM_MAX_SHRINK_RATIO = 0.45; // 일반 최종 크기의 약 1.3배 확보
+const TEAM_MAX_SHRINK_RATIO = 0.45;
 const HOST_SPAWN_X = 110, HOST_SPAWN_Y = 300;
 const CHAL_SPAWN_X = 890, CHAL_SPAWN_Y = 300;
 const PLAYER_R = 28;
-const HOST_CHAR_SIZE = 125; // 기존 96 * 1.3
-const CHAL_CHAR_SIZE = 83;  // 기존 64 * 1.3
+const HOST_CHAR_SIZE = 125;
+const CHAL_CHAR_SIZE = 83;
 const WEAPON_PICKUP_R = Math.round((PLAYER_R + 24) * 1.5);
 const SPEED = 290;
 const DASH_SPEED = 780, DASH_DUR = 0.16, DASH_CD = 1.6, BOSS_MODE_USER_DASH_CD = 1.2;
@@ -522,7 +522,7 @@ const INVUL_JOIN = 1.0;
 const INVUL_HIT = 0.5;
 const HEARTBEAT_MS = 1000;
 const GHOST_TIMEOUT_MS = 4500;
-const BOSS_SKILL_WARN_MS = 1800; // 1.8초 예고
+const BOSS_SKILL_WARN_MS = 1800;
 
 const TEAM_COLORS = { red: "#ef4444", blue: "#3b82f6", yellow: "#eab308" };
 const TEAM_NAMES = { red: "빨강팀", blue: "파랑팀", yellow: "노랑팀" };
@@ -629,9 +629,11 @@ const interp = {
   challenger: { x: CHAL_SPAWN_X, y: CHAL_SPAWN_Y, tx: CHAL_SPAWN_X, ty: CHAL_SPAWN_Y }
 };
 
-// 보스 전용 스킬 쿨타임 (초)
+// 보스 전용 스킬 쿨타임 및 터치 조준 상태
 const bossCd = { shockwave: 0, charge: 0, bossDash: 0, rage: 0 };
 let bossRageLeft = 0;
+let pendingBossSkill = null; // 'shockwave' | 'charge' | 'bossDash' | null
+let lastCam = { scale: 1, ox: 0, oy: 0 };
 
 let shakeMag = 0;
 let floatTexts = [];
@@ -685,6 +687,7 @@ function getZone() {
       shrink = Math.max(0, Math.min(1, (localMatchElapsed - TEAM_SHRINK_START) / 30)) * TEAM_MAX_SHRINK_RATIO;
     }
   }
+  // boss 모드는 항상 shrink = 0 (자기장 없음)
   const padX = (ARENA_W / 2) * shrink;
   const padY = (ARENA_H / 2) * shrink;
   return {
@@ -909,7 +912,6 @@ async function hostStartMatch() {
   const teams = room.teams || {};
   const players = {};
 
-  // 참가자 전원 스폰 생성 (보스 레이드 & 팀전용)
   const all = [];
   if (room.host) all.push({ id: room.host.id, nick: room.host.nick, char: "yangrae", isHost: true });
   Object.values(queue).filter(q => q && q.id && q.nick).forEach(q => all.push({ id: q.id, nick: q.nick, char: q.char || "tannong", isHost: false }));
@@ -932,6 +934,7 @@ async function hostStartMatch() {
 
   bossCd.shockwave = bossCd.charge = bossCd.bossDash = bossCd.rage = 0;
   bossRageLeft = 0;
+  pendingBossSkill = null;
   localMatchElapsed = 0;
   localWeaponTimer = 0;
 
@@ -954,6 +957,7 @@ async function hostStartMatch() {
 
 async function returnToLobby() {
   initAudio();
+  pendingBossSkill = null;
   document.getElementById("resultModal").style.display = "none";
   if (role === "host" && room) {
     await fb("room", "PATCH", {
@@ -1096,6 +1100,7 @@ async function leaveGame() {
     return;
   }
   inGame = false;
+  pendingBossSkill = null;
   clearTimeout(syncTimer);
   clearInterval(heartbeatTimer);
   cancelAnimationFrame(rafId);
@@ -1369,6 +1374,9 @@ function updateHUD(amIChallenger) {
     document.getElementById("bsCharge").classList.toggle("cool", bossCd.charge > 0);
     document.getElementById("bsDash").classList.toggle("cool", bossCd.bossDash > 0);
     document.getElementById("bsRage").classList.toggle("cool", bossCd.rage > 0 && bossRageLeft <= 0);
+    document.getElementById("bsShock").style.borderColor = pendingBossSkill === "shockwave" ? "#facc15" : "#f43f5e";
+    document.getElementById("bsCharge").style.borderColor = pendingBossSkill === "charge" ? "#facc15" : "#f43f5e";
+    document.getElementById("bsDash").style.borderColor = pendingBossSkill === "bossDash" ? "#facc15" : "#f43f5e";
   } else {
     document.getElementById("bossSkillBar").style.display = "none";
     document.getElementById("dashBtn").style.display = isActive ? "flex" : "none";
@@ -1426,27 +1434,58 @@ function updateHUD(amIChallenger) {
   }
 }
 
-// ================= 보스 전용 스킬 4종 (1.8초 깜박임 예고) =================
-async function useBossSkill(type) {
+// ================= 보스 전용 스킬 4종 (화면 터치 조준 + 1.8초 깜박임 예고) =================
+function useBossSkill(type) {
   initAudio();
   if (!inGame || !room || !amIBoss() || room.status !== "playing") return;
+
   if (type === "rage") {
     if (bossCd.rage > 0 || bossRageLeft > 0) return;
     bossRageLeft = 10;
     bossCd.rage = 20; // 지속 10초 + 종료 후 10초
+    pendingBossSkill = null;
     sfx.rage();
     addFloat(localMe.x, localMe.y - 60, "🔥 분노! 이속 1.5배!", "#facc15");
     return;
   }
+
   if (bossCd[type] > 0) return;
-  if (type === "shockwave") bossCd.shockwave = 100; // 1분 40초
+
+  if (pendingBossSkill === type) {
+    pendingBossSkill = null;
+    addFloat(localMe.x, localMe.y - 60, "조준 취소", "#94a3b8");
+    return;
+  }
+
+  pendingBossSkill = type;
+  addFloat(localMe.x, localMe.y - 70, "🎯 나갈 위치를 터치하세요!", "#facc15");
+}
+
+async function fireBossSkillAt(clientX, clientY) {
+  if (!pendingBossSkill || !inGame || !room || !amIBoss() || room.status !== "playing") return;
+  const type = pendingBossSkill;
+  pendingBossSkill = null;
+
+  const rect = cv.getBoundingClientRect();
+  const sx = clientX - rect.left;
+  const sy = clientY - rect.top;
+  const wx = (sx - lastCam.ox) / lastCam.scale;
+  const wy = (sy - lastCam.oy) / lastCam.scale;
+  const aimAngle = Math.atan2(wy - localMe.y, wx - localMe.x);
+
+  localMe.angle = aimAngle;
+  if (type === "shockwave") bossCd.shockwave = 100;
   else if (type === "charge") bossCd.charge = 50;
   else if (type === "bossDash") bossCd.bossDash = 25;
 
   const now = Date.now();
   const skillData = {
-    type, x: Math.round(localMe.x), y: Math.round(localMe.y), angle: localMe.angle,
-    startTs: now, hitTs: now + BOSS_SKILL_WARN_MS
+    type,
+    x: Math.round(localMe.x),
+    y: Math.round(localMe.y),
+    angle: aimAngle,
+    startTs: now,
+    hitTs: now + BOSS_SKILL_WARN_MS
   };
   await fb("room/bossSkill", "PUT", skillData);
   sfx.warn();
@@ -1456,6 +1495,18 @@ async function useBossSkill(type) {
     applyBossSkillDamage(skillData);
   }, BOSS_SKILL_WARN_MS);
 }
+
+cv.addEventListener("touchstart", e => {
+  if (!pendingBossSkill) return;
+  e.preventDefault();
+  const t = e.changedTouches[0];
+  fireBossSkillAt(t.clientX, t.clientY);
+}, { passive: false });
+
+cv.addEventListener("mousedown", e => {
+  if (!pendingBossSkill) return;
+  fireBossSkillAt(e.clientX, e.clientY);
+});
 
 async function applyBossSkillDamage(sk) {
   if (!room || !room.players) return;
@@ -1473,7 +1524,7 @@ async function applyBossSkillDamage(sk) {
       let diff = a - sk.angle;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      if (dist <= 300 && Math.abs(diff) <= Math.PI / 3) hit = true; // 120도 부채꼴
+      if (dist <= 300 && Math.abs(diff) <= Math.PI / 3) hit = true;
     } else if (sk.type === "charge") {
       const cos = Math.cos(-sk.angle), sin = Math.sin(-sk.angle);
       const lx = dx * cos - dy * sin, ly = dx * sin + dy * cos;
@@ -1748,251 +1799,4 @@ function updateLocal(dt) {
   if (role === "host" && room.weapon && (mode !== "normal" || room.challenger)) {
     const w = room.weapon;
     const warnT = mode === "boss" ? 1.0 : WEAPON_WARN_TIME;
-    const spawnT = mode === "boss" ? BOSS_WEAPON_INTERVAL : WEAPON_SPAWN_TIME;
-    if (w.state === "idle") {
-      localWeaponTimer += dt;
-      if (localWeaponTimer >= warnT) {
-        w.state = "warn";
-        w.type = ["w1", "w2", "w3"][Math.floor(Math.random() * 3)];
-        const m = 60;
-        w.x = Math.round(zone.left + m + Math.random() * Math.max(10, zone.width - m * 2));
-        w.y = Math.round(zone.top + m + Math.random() * Math.max(10, zone.height - m * 2));
-        fb("room/weapon", "PUT", w).catch(() => {});
-        sfx.warn();
-      }
-    } else if (w.state === "warn") {
-      localWeaponTimer += dt;
-      if (localWeaponTimer >= spawnT) { w.state = "spawned"; weaponSpawnAnim = 1.0; fb("room/weapon/state", "PUT", "spawned").catch(() => {}); }
-    } else if (w.state === "spawned") {
-      if (mode === "normal") {
-        if (Math.hypot(localMe.x - w.x, localMe.y - w.y) < WEAPON_PICKUP_R) {
-          w.state = "held"; w.holder = "host"; w.holdLeft = WEAPON_HOLD_TIME; localWeaponTimer = 0; fb("room/weapon", "PUT", w).catch(() => {}); sfx.pickup();
-        } else if (room.challenger && Math.hypot(room.challenger.x - w.x, room.challenger.y - w.y) < WEAPON_PICKUP_R) {
-          w.state = "held"; w.holder = "challenger"; w.holdLeft = WEAPON_HOLD_TIME; localWeaponTimer = 0; fb("room/weapon", "PUT", w).catch(() => {}); sfx.pickup();
-        }
-      } else if (room.players) {
-        for (const p of Object.values(room.players)) {
-          if (!p || !p.alive || (mode === "boss" && p.id === room.bossId)) continue;
-          const px = p.id === myId ? localMe.x : p.x, py = p.id === myId ? localMe.y : p.y;
-          if (Math.hypot(px - w.x, py - w.y) < WEAPON_PICKUP_R) {
-            w.state = "held"; w.holder = p.id; w.holdLeft = WEAPON_HOLD_TIME; localWeaponTimer = 0; fb("room/weapon", "PUT", w).catch(() => {}); sfx.pickup(); break;
-          }
-        }
-      }
-    } else if (w.state === "held") {
-      localWeaponTimer += dt;
-      w.holdLeft = Math.max(0, WEAPON_HOLD_TIME - localWeaponTimer);
-      if (localWeaponTimer >= WEAPON_HOLD_TIME) { w.state = "idle"; w.holder = null; localWeaponTimer = 0; fb("room/weapon", "PUT", w).catch(() => {}); }
-    }
-  }
-
-  const lerp = 1 - Math.exp(-10 * dt);
-  interp.host.x += (interp.host.tx - interp.host.x) * lerp;
-  interp.host.y += (interp.host.ty - interp.host.y) * lerp;
-  interp.challenger.x += (interp.challenger.tx - interp.challenger.x) * lerp;
-  interp.challenger.y += (interp.challenger.ty - interp.challenger.y) * lerp;
-
-  floatTexts = floatTexts.filter(f => { f.y -= 38 * dt; f.life -= dt; return f.life > 0; });
-  flyingEmotes = flyingEmotes.filter(e => { e.y -= 95 * dt; e.life -= dt; return e.life > 0; });
-  slashEffects = slashEffects.filter(s => { s.life -= dt; return s.life > 0; });
-  dashTrails = dashTrails.filter(d => { d.life -= dt; return d.life > 0; });
-  if (weaponSpawnAnim > 0) weaponSpawnAnim = Math.max(0, weaponSpawnAnim - dt * 3.5);
-  shakeMag *= Math.exp(-12 * dt);
-}
-
-// ================= 렌더링 루프 =================
-function renderLoop(now) {
-  const dt = Math.min(0.05, (now - lastTime) / 1000);
-  lastTime = now;
-  updateLocal(dt);
-
-  const mode = getCurMode();
-  const zone = getZone();
-  const timeLeft = getTimeLeft();
-
-  ctx.save();
-  const scale = Math.min(cv.width / ARENA_W, cv.height / ARENA_H);
-  const ox = (cv.width - ARENA_W * scale) / 2 + (Math.random() - 0.5) * shakeMag;
-  const oy = (cv.height - ARENA_H * scale) / 2 + (Math.random() - 0.5) * shakeMag;
-
-  ctx.fillStyle = "#064e3b";
-  ctx.fillRect(0, 0, cv.width, cv.height);
-  ctx.translate(ox, oy);
-  ctx.scale(scale, scale);
-
-  // 모드별 배경 이미지
-  const curBg = mode === "team" ? imgs.bgTeam : (mode === "boss" ? imgs.bgBoss : imgs.bg);
-  if (curBg && curBg.ok) ctx.drawImage(curBg, 0, 0, ARENA_W, ARENA_H);
-  else { ctx.fillStyle = "#14532d"; ctx.fillRect(0, 0, ARENA_W, ARENA_H); }
-
-  if (zone.shrinking) {
-    ctx.fillStyle = "rgba(185, 28, 28, 0.38)";
-    ctx.fillRect(0, 0, ARENA_W, zone.top);
-    ctx.fillRect(0, zone.bottom, ARENA_W, ARENA_H - zone.bottom);
-    ctx.fillRect(0, zone.top, zone.left, zone.height);
-    ctx.fillRect(zone.right, zone.top, ARENA_W - zone.right, zone.height);
-    ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 5;
-    ctx.strokeRect(zone.left, zone.top, zone.width, zone.height);
-  }
-
-  // 중앙 타이머
-  ctx.save();
-  ctx.font = "900 110px sans-serif";
-  ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.fillStyle = "rgba(255,255,255,0.22)";
-  ctx.fillText(mode === "normal" ? Math.ceil(timeLeft).toString() : `${timeLeft}s`, ARENA_W / 2, ARENA_H / 2);
-  ctx.restore();
-
-  // 보스 스킬 1.8초 깜박임 빨간 예고
-  if (room && room.bossSkill && Date.now() < room.bossSkill.hitTs) {
-    const sk = room.bossSkill;
-    const blink = Math.floor(Date.now() / 120) % 2 === 0 ? 0.48 : 0.18;
-    ctx.save();
-    ctx.fillStyle = `rgba(239, 68, 68, ${blink})`;
-    ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 4;
-    if (sk.type === "shockwave") {
-      ctx.beginPath(); ctx.moveTo(sk.x, sk.y);
-      ctx.arc(sk.x, sk.y, 300, sk.angle - Math.PI / 3, sk.angle + Math.PI / 3);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
-    } else if (sk.type === "charge") {
-      ctx.translate(sk.x, sk.y); ctx.rotate(sk.angle);
-      const h = PLAYER_R * 1.2 * 2;
-      ctx.fillRect(0, -h / 2, 380, h); ctx.strokeRect(0, -h / 2, 380, h);
-    } else if (sk.type === "bossDash") {
-      ctx.translate(sk.x, sk.y); ctx.rotate(sk.angle);
-      ctx.fillRect(0, -PLAYER_R, 180, PLAYER_R * 2); ctx.strokeRect(0, -PLAYER_R, 180, PLAYER_R * 2);
-    }
-    ctx.restore();
-  }
-
-  // 무기
-  if (room && room.weapon) {
-    const w = room.weapon;
-    if (w.state === "warn") {
-      const pulse = 1 + Math.sin(now * 0.012) * 0.14;
-      ctx.save(); ctx.translate(w.x, w.y);
-      ctx.beginPath(); ctx.arc(0, 0, 51 * pulse, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(239,68,68,0.28)"; ctx.fill();
-      ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 4; ctx.setLineDash([12, 8]); ctx.stroke();
-      ctx.restore();
-    } else if (w.state === "spawned") {
-      const wSize = Math.round(CHAL_CHAR_SIZE * 1.0);
-      ctx.save(); ctx.translate(w.x, w.y);
-      ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI * 2); ctx.fillStyle = "rgba(250,204,21,0.28)"; ctx.fill();
-      const wi = imgs[w.type || "w1"];
-      if (wi && wi.ok) ctx.drawImage(wi, -wSize / 2, -wSize / 2, wSize, wSize);
-      else { ctx.font = "54px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(weaponEmoji[w.type] || "⚔️", 0, 0); }
-      ctx.restore();
-    }
-  }
-
-  // 캐릭터 그리기
-  if (mode === "normal") {
-    if (room && room.host) drawPlayer(role === "host" ? localMe.x : interp.host.x, role === "host" ? localMe.y : interp.host.y, room.host, true, role === "host" ? localMe.angle : (room.host.angle || 0), null);
-    if (room && room.challenger) {
-      const isMe = (role === "viewer" && room.challenger.id === myId);
-      drawPlayer(isMe ? localMe.x : interp.challenger.x, isMe ? localMe.y : interp.challenger.y, room.challenger, false, isMe ? localMe.angle : (room.challenger.angle || Math.PI), null);
-    }
-  } else if (room && room.players) {
-    Object.values(room.players).forEach(p => {
-      if (!p || !p.alive) return;
-      const isMe = p.id === myId;
-      const borderColor = mode === "boss" ? (p.id === room.bossId ? "#ef4444" : null) : (TEAM_COLORS[p.team] || null);
-      drawPlayer(isMe ? localMe.x : p.x, isMe ? localMe.y : p.y, p, p.id === room.host?.id || p.id === room.bossId, isMe ? localMe.angle : (p.angle || 0), borderColor);
-    });
-  }
-
-  // 플로팅 텍스트 & 이모티콘
-  floatTexts.forEach(f => {
-    ctx.save(); ctx.globalAlpha = Math.max(0, f.life);
-    ctx.font = "900 20px sans-serif"; ctx.textAlign = "center";
-    ctx.fillStyle = f.color; ctx.strokeStyle = "#000"; ctx.lineWidth = 4;
-    ctx.strokeText(f.text || "", f.x, f.y); ctx.fillText(f.text || "", f.x, f.y);
-    ctx.restore();
-  });
-  flyingEmotes.forEach(e => {
-    ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, e.life));
-    ctx.font = "44px sans-serif"; ctx.textAlign = "center"; ctx.fillText(e.emoji, e.x, e.y);
-    if (e.nick) {
-      ctx.font = "bold 14px sans-serif"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = 3;
-      ctx.strokeText(e.nick, e.x, e.y + 24); ctx.fillText(e.nick, e.x, e.y + 24);
-    }
-    ctx.restore();
-  });
-
-  ctx.restore();
-  if (inGame) rafId = requestAnimationFrame(renderLoop);
-}
-
-function drawPlayer(x, y, p, isHost, facingAngle, borderColor) {
-  const now = Date.now();
-  const isInvul = p.invul && now < p.invul;
-  const maxSize = isHost ? HOST_CHAR_SIZE : CHAL_CHAR_SIZE;
-
-  // 팀/보스 두꺼운 색상 테두리
-  if (borderColor) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(x, y, maxSize * 0.48, 0, Math.PI * 2);
-    ctx.strokeStyle = borderColor;
-    ctx.lineWidth = 8;
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  ctx.save();
-  ctx.globalAlpha = (isInvul && Math.floor(now / 80) % 2 === 0) ? 0.4 : 1.0;
-  ctx.translate(x, y);
-  const im = imgs[p.char || (isHost ? "yangrae" : "tannong")];
-  if (im && im.ok && im.naturalWidth > 0) {
-    const ratio = im.naturalWidth / im.naturalHeight;
-    let dw = maxSize, dh = maxSize;
-    if (ratio >= 1) dh = maxSize / ratio; else dw = maxSize * ratio;
-    ctx.drawImage(im, -dw / 2, -dh / 2, dw, dh);
-  } else {
-    ctx.beginPath(); ctx.arc(0, 0, PLAYER_R, 0, Math.PI * 2);
-    ctx.fillStyle = isHost ? "#e11d48" : "#38bdf8"; ctx.fill();
-  }
-  ctx.restore();
-
-  // 무기 표시
-  const w = room && room.weapon;
-  const key = isHost ? "host" : "challenger";
-  if (w && w.state === "held" && (w.holder === key || w.holder === p.id)) {
-    const handDist = isHost ? 48 : 36;
-    const wx = x + Math.cos(facingAngle) * handDist, wy = y + Math.sin(facingAngle) * handDist;
-    const wSize = Math.round(maxSize * 0.9);
-    ctx.save(); ctx.translate(wx, wy); ctx.rotate(facingAngle + Math.PI / 4);
-    const wi = imgs[w.type || "w1"];
-    if (wi && wi.ok) ctx.drawImage(wi, -wSize / 2, -wSize / 2, wSize, wSize);
-    else { ctx.font = "36px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(weaponEmoji[w.type] || "⚔️", 0, 0); }
-    ctx.restore();
-  }
-
-  // 크고 선명한 닉네임
-  const topOffset = isHost ? 78 : 60;
-  const displayNick = p.nick || "익명";
-  ctx.font = "900 18px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#ffffff";
-  ctx.strokeStyle = "#000000";
-  ctx.lineWidth = 4;
-  ctx.lineJoin = "round";
-  ctx.strokeText(displayNick, x, y - topOffset);
-  ctx.fillText(displayNick, x, y - topOffset);
-
-  // 체력바 (보스 레이드의 보스는 상단 대형 바로 표시하므로 머리 위는 생략 가능)
-  if (!(getCurMode() === "boss" && p.id === room.bossId)) {
-    const maxHp = p.maxHp || (isHost ? 5 : 3);
-    const bw = 13, gap = 3, totalW = maxHp * bw + (maxHp - 1) * gap;
-    for (let i = 0; i < maxHp; i++) {
-      ctx.fillStyle = i < (p.hp || 0) ? (isHost ? "#facc15" : "#4ade80") : "rgba(15,23,42,0.8)";
-      ctx.fillRect(x - totalW / 2 + i * (bw + gap), y - topOffset + 8, bw, 8);
-      ctx.strokeStyle = "#000"; ctx.lineWidth = 1.5;
-      ctx.strokeRect(x - totalW / 2 + i * (bw + gap), y - topOffset + 8, bw, 8);
-    }
-  }
-}
-</script>
-</body>
-</html>
+    const spawnT = mode === "boss" ? BOSS_WEAPON_INTERVAL : WEAPON_SPAWN_
