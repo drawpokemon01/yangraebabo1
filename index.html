@@ -60,9 +60,55 @@
   .pwbtn { padding: 10px 14px; background: #db2777; color: #fff; font-weight: bold; border: none; border-radius: 10px; cursor: pointer; white-space: nowrap; }
   #err { color: #f87171; font-size: 12px; margin-top: 6px; display: none; }
 
+  /* 대기실(방 화면) - 로비 배경 재활용 */
+  #lobbyModal {
+    display: none; position: fixed; inset: 0;
+    background: #0f172a url('title.png') center/cover no-repeat;
+    z-index: 26; justify-content: center; align-items: center; padding: 16px;
+  }
+  #lobbyModal::before {
+    content: ""; position: absolute; inset: 0;
+    background: rgba(9, 13, 22, 0.72); backdrop-filter: blur(2px); z-index: 0;
+  }
+  .lobby-card {
+    position: relative; z-index: 1;
+    background: rgba(15, 23, 42, 0.9); border: 2px solid #38bdf8; border-radius: 20px;
+    padding: 20px; width: 100%; max-width: 390px; color: #fff; text-align: center;
+    box-shadow: 0 12px 32px rgba(0,0,0,.65);
+  }
+  .lobby-count { font-size: 13px; color: #facc15; font-weight: bold; margin: 6px 0 12px; }
+  .lobby-list {
+    display: flex; flex-direction: column; gap: 8px;
+    max-height: 410px; overflow-y: auto; margin-bottom: 14px; text-align: left;
+  }
+  .lobby-item {
+    display: flex; align-items: center; gap: 12px;
+    background: rgba(30, 41, 59, 0.95); border: 2px solid #475569;
+    padding: 8px 12px; border-radius: 12px; font-size: 16px; font-weight: 800;
+    box-shadow: 0 2px 6px rgba(0,0,0,.35);
+  }
+  .lobby-item.host {
+    border-color: #facc15;
+    background: linear-gradient(90deg, rgba(250, 204, 21, 0.22), rgba(30, 41, 59, 0.95));
+  }
+  .lobby-avatar {
+    width: 36px; height: 36px; border-radius: 8px; object-fit: contain;
+    background: #0f172a; border: 1px solid rgba(255,255,255,0.2); padding: 2px; flex-shrink: 0;
+  }
+  .lobby-nick {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    letter-spacing: 0.2px;
+  }
+  .lobby-role { margin-left: auto; font-size: 11px; color: #94a3b8; font-weight: bold; flex-shrink: 0; }
+  .kick-btn {
+    margin-left: 6px; padding: 5px 9px; font-size: 11px; font-weight: bold;
+    color: #fff; background: #e11d48; border: none; border-radius: 8px; cursor: pointer; flex-shrink: 0;
+  }
+  .kick-btn:hover { background: #be123c; }
+
   /* 게임 화면 */
   #game { display: none; position: fixed; inset: 0; background: #064e3b; z-index: 10; }
-  canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  canvas { width: 100%; height: 100%; display: block; }
 
   /* HUD 좌측 */
   .hud-left { position: fixed; top: 12px; left: 14px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; z-index: 15; }
@@ -212,6 +258,18 @@
   </div>
 </div>
 
+<!-- 대기실 (최대 9명: 방장 + 시청자 8명) -->
+<div id="lobbyModal">
+  <div class="lobby-card">
+    <h2 style="font-size:21px;color:#38bdf8">🏟️ 대기실</h2>
+    <div class="lobby-count" id="lobbyCount">참가자 1 / 9명</div>
+    <div class="lobby-list" id="lobbyList"></div>
+    <button id="lobbyStartBtn" class="btn1" style="width:100%;padding:12px;display:none" onclick="hostStartMatch()">🚀 게임 시작하기</button>
+    <p id="lobbyWaitTxt" style="font-size:12px;color:#cbd5e1;margin-top:6px">방장이 게임을 시작할 때까지 대기 중...</p>
+    <button class="mbtn" style="margin-top:10px;width:100%" onclick="leaveGame()">나가기</button>
+  </div>
+</div>
+
 <!-- 결과 모달 -->
 <div id="resultModal">
   <div class="mcard">
@@ -271,6 +329,7 @@
 <script>
 // ================= 설정 & 상수 =================
 const DB_URL = "https://yangraebabo2-default-rtdb.firebaseio.com";
+const MAX_PLAYERS = 9;
 const ARENA_W = 1000, ARENA_H = 600;
 const ROUND_TIME = 30;
 const SHRINK_START = 15;
@@ -499,6 +558,70 @@ async function fb(path, method = "GET", body = null) {
   return await res.json();
 }
 
+// ================= 대기실(로비 방 화면) UI =================
+function openLobbyUI() {
+  closeM();
+  document.getElementById("titleScreen").style.display = "none";
+  document.getElementById("lobbyModal").style.display = "flex";
+  document.getElementById("lobbyStartBtn").style.display = role === "host" ? "block" : "none";
+  document.getElementById("lobbyWaitTxt").style.display = role === "host" ? "none" : "block";
+}
+
+function updateLobbyUI() {
+  if (!room) return;
+  const list = document.getElementById("lobbyList");
+  const sorted = Object.values(queue)
+    .filter(q => q && q.id && q.nick)
+    .sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0))
+    .slice(0, MAX_PLAYERS - 1);
+
+  const total = (room.host ? 1 : 0) + sorted.length;
+  document.getElementById("lobbyCount").textContent = `참가자 ${total} / ${MAX_PLAYERS}명`;
+
+  let html = "";
+  if (room.host) {
+    html += `
+      <div class="lobby-item host">
+        <img class="lobby-avatar" src="yangrae.png" alt="양래" onerror="this.style.display='none'">
+        <span class="lobby-nick">👑 ${room.host.nick || "양래"}</span>
+        <span class="lobby-role" style="color:#facc15">방장</span>
+      </div>`;
+  }
+  sorted.forEach((q, idx) => {
+    const safeNick = (q.nick || "익명").replace(/'/g, "");
+    const kickHtml = role === "host"
+      ? `<button class="kick-btn" onclick="kickPlayer('${q.id}', '${safeNick}')">추방</button>`
+      : "";
+    html += `
+      <div class="lobby-item">
+        <img class="lobby-avatar" src="${q.char || 'tannong'}.png" alt="${q.char || 'tannong'}" onerror="this.style.display='none'">
+        <span class="lobby-nick">${q.nick || "익명"}</span>
+        <span class="lobby-role">#${idx + 1}</span>
+        ${kickHtml}
+      </div>`;
+  });
+  list.innerHTML = html;
+}
+
+async function kickPlayer(pid, pnick) {
+  if (role !== "host" || !pid) return;
+  if (!confirm(`'${pnick}' 님을 추방할까요?`)) return;
+  try {
+    await fb(`queue/${pid}`, "DELETE");
+    await fb(`room/kicked/${pid}`, "PUT", Date.now());
+    delete queue[pid];
+    updateLobbyUI();
+  } catch (_) {}
+}
+
+async function hostStartMatch() {
+  initAudio();
+  if (role !== "host" || !room) return;
+  const now = Date.now();
+  await fb("room", "PATCH", { status: "playing", roundStart: now });
+  document.getElementById("lobbyModal").style.display = "none";
+}
+
 // ================= 입장 & 방 개설 =================
 async function createHostRoom() {
   initAudio();
@@ -517,13 +640,14 @@ async function createHostRoom() {
   const now = Date.now();
 
   const initRoom = {
-    status: "playing",
+    status: "waiting",
     goal,
     kills: 0,
     paused: false,
     augChoices: null,
     winner: null,
     roundStart: now,
+    kicked: null,
     augs: { shield: false, doubleDmg: false, missRate: 0, nextImcha: false },
     weapon: { state: "idle", type: "w1", x: 500, y: 300, timer: 0, holder: null, holdLeft: 0 },
     host: { id: myId, nick: myNick || "양래", char: "yangrae", x: HOST_SPAWN_X, y: HOST_SPAWN_Y, angle: 0, hp: 3, maxHp: 5, invul: 0, ping: now },
@@ -553,9 +677,17 @@ async function joinViewer(charKey) {
   lastSentX = -1; lastSentY = -1; lastSentAngle = -99;
   try {
     const r = await fb("room", "GET");
-    if (!r || r.status !== "playing") return showErr("아직 방장이 방을 개설하지 않았습니다.");
+    if (!r || (r.status !== "waiting" && r.status !== "playing")) {
+      return showErr("아직 방장이 방을 개설하지 않았습니다.");
+    }
+    const qNow = (await fb("queue", "GET")) || {};
+    const aliveCount = Object.values(qNow).filter(q => q && q.id && q.nick).length;
+    if (aliveCount >= MAX_PLAYERS - 1) {
+      return showErr(`방이 꽉 찼습니다. (최대 ${MAX_PLAYERS}명)`);
+    }
     const now = Date.now();
     const entry = { id: myId, nick: myNick || "익명", char: myChar, ping: now, joinedAt: now };
+    queue = qNow;
     queue[myId] = entry;
     await fb(`queue/${myId}`, "PUT", entry);
     room = r;
@@ -571,6 +703,12 @@ function startGame() {
   document.getElementById("titleScreen").style.display = "none";
   document.getElementById("resultModal").style.display = "none";
   document.getElementById("game").style.display = "block";
+  if (room && room.status === "waiting") {
+    openLobbyUI();
+    updateLobbyUI();
+  } else {
+    document.getElementById("lobbyModal").style.display = "none";
+  }
   inGame = true;
   lastTime = performance.now();
 
@@ -597,11 +735,15 @@ async function sendHeartbeatAndQueue() {
     }
     const qData = await fb("queue", "GET");
     queue = qData || {};
+    if (room && room.status === "waiting") {
+      updateLobbyUI();
+    }
   } catch (_) {}
 }
 
 async function leaveGame() {
   if (!inGame) {
+    document.getElementById("lobbyModal").style.display = "none";
     document.getElementById("resultModal").style.display = "none";
     document.getElementById("game").style.display = "none";
     document.getElementById("titleScreen").style.display = "flex";
@@ -624,6 +766,7 @@ async function leaveGame() {
     }
   } catch (_) {}
 
+  document.getElementById("lobbyModal").style.display = "none";
   document.getElementById("augModal").style.display = "none";
   document.getElementById("resultModal").style.display = "none";
   document.getElementById("game").style.display = "none";
@@ -658,6 +801,23 @@ async function syncLoop() {
     if (!room) {
       if (role === "viewer") showResult("방 종료", "방장(양래)이 방을 나갔습니다.");
       return;
+    }
+
+    // 추방 여부 확인 (시청자 본인)
+    if (role === "viewer" && room.kicked && room.kicked[myId]) {
+      fb(`room/kicked/${myId}`, "DELETE").catch(() => {});
+      showResult("추방됨", "방장(양래)에 의해 방에서 추방되었습니다.");
+      return;
+    }
+
+    // 대기실 / 인게임 전환
+    if (room.status === "waiting") {
+      openLobbyUI();
+      updateLobbyUI();
+      if (inGame) syncTimer = setTimeout(syncLoop, 180);
+      return;
+    } else if (room.status === "playing") {
+      document.getElementById("lobbyModal").style.display = "none";
     }
 
     if (room.emote && room.emote.ts > lastEmoteTs) {
@@ -847,6 +1007,7 @@ async function selectAug(id) {
 }
 
 function showResult(title, desc) {
+  document.getElementById("lobbyModal").style.display = "none";
   document.getElementById("resTitle").textContent = title || "게임 종료";
   document.getElementById("resDesc").textContent = desc || "";
   document.getElementById("resultModal").style.display = "flex";
@@ -955,7 +1116,7 @@ document.getElementById("atkBtn").addEventListener("click", () => { initAudio();
 
 function triggerDash() {
   initAudio();
-  if (!inGame || !room || room.paused) return;
+  if (!inGame || !room || room.status !== "playing" || room.paused) return;
   if (localMe.dashCd > 0) return;
   let dx = joy.dx, dy = joy.dy;
   if (keys["KeyW"] || keys["ArrowUp"]) dy -= 1;
@@ -973,7 +1134,7 @@ function triggerDash() {
 
 function triggerAttack() {
   initAudio();
-  if (!inGame || !room || room.paused) return;
+  if (!inGame || !room || room.status !== "playing" || room.paused) return;
   const myKey = role === "host" ? "host" : (room.challenger?.id === myId ? "challenger" : null);
   if (!myKey) return;
   const w = room.weapon || {};
@@ -1094,7 +1255,7 @@ async function executeAttackHit() {
 }
 
 function updateLocal(dt) {
-  if (!room || room.paused) return;
+  if (!room || room.status !== "playing" || room.paused) return;
 
   if (room.challenger) {
     if (room.roundStart && room.roundStart !== lastRoundStart) {
@@ -1478,7 +1639,7 @@ function drawPlayer(x, y, p, isHost, facingAngle) {
 
   const topOffset = isHost ? 64 : 50;
   const displayNick = p.nick || "익명";
-  ctx.font = "bold 13px sans-serif";
+  ctx.font = "bold 14px sans-serif";
   ctx.textAlign = "center";
   ctx.fillStyle = "#fff";
   ctx.strokeStyle = "#000";
