@@ -322,12 +322,11 @@ const interp = {
 // 연출 상태
 let shakeMag = 0;
 let floatTexts = [];
-let atkTelegraph = null; // { x, y, angle, endAt }
+let atkTelegraph = null;
 
 // 입력 상태
 const keys = {};
 const joy = { active: false, id: null, dx: 0, dy: 0, cx: 0, cy: 0 };
-let atkQueued = false;
 let localAtkState = "idle"; // 'idle' | 'windup' | 'recover'
 let localAtkTimer = 0;
 
@@ -346,13 +345,27 @@ function saveNick() {
 function openM() { saveNick(); document.getElementById("err").style.display = "none"; document.getElementById("modal").style.display = "flex"; }
 function closeM() { document.getElementById("modal").style.display = "none"; }
 function showErr(msg) { const e = document.getElementById("err"); e.textContent = msg; e.style.display = "block"; }
-function toggleFS() {
+
+async function toggleFS() {
   if (!document.fullscreenElement) {
-    (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)?.call(document.documentElement);
+    try {
+      const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+      if (req) await req.call(document.documentElement);
+      if (screen.orientation && screen.orientation.lock) {
+        await screen.orientation.lock("landscape").catch(() => {});
+      }
+    } catch (_) {}
   } else {
-    (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
+    try {
+      if (screen.orientation && screen.orientation.unlock) {
+        screen.orientation.unlock();
+      }
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) await exit.call(document);
+    } catch (_) {}
   }
 }
+
 function addFloat(x, y, text, color = "#facc15") {
   floatTexts.push({ x, y, text, color, life: 0.9 });
 }
@@ -435,13 +448,10 @@ function startGame() {
   inGame = true;
   lastTime = performance.now();
 
-  // 생존 신호 (1초마다)
   clearInterval(heartbeatTimer);
   heartbeatTimer = setInterval(sendHeartbeat, HEARTBEAT_MS);
 
-  // 순차 동기화 루프
   syncLoop();
-  // 렌더링 루프
   cancelAnimationFrame(rafId);
   rafId = requestAnimationFrame(renderLoop);
 }
@@ -506,7 +516,7 @@ window.addEventListener("beforeunload", () => {
   }
 });
 
-// ================= 순차 동기화 루프 (fetch 완료 후 다음 요청) =================
+// ================= 순차 동기화 루프 =================
 async function syncLoop() {
   if (!inGame) return;
   const t0 = performance.now();
@@ -523,7 +533,6 @@ async function syncLoop() {
       return;
     }
 
-    // 보간 타겟 갱신
     if (room.host) {
       interp.host.tx = room.host.x;
       interp.host.ty = room.host.y;
@@ -536,12 +545,10 @@ async function syncLoop() {
     const now = Date.now();
     const amIChallenger = (role === "viewer" && room.challenger && room.challenger.id === myId);
 
-    // 방장 전용 로직: 대기열 정리, 도전자 입장, 무기 스폰, 결과 체크
     if (role === "host") {
       await hostTick(now);
     }
 
-    // 내 좌표 업로드 (관전자 아닐 때)
     if (role === "host" && !room.paused) {
       await fb("room/host", "PATCH", {
         x: Math.round(localMe.x),
@@ -560,7 +567,6 @@ async function syncLoop() {
 
     updateHUD(amIChallenger);
 
-    // 게임 종료 체크
     if (room.status === "ended") {
       showResult(room.winner === "host" ? "👑 양래 승리!" : "🎉 도전자 승리!", `최종 처치: ${room.kills} / ${room.goal}`);
       return;
@@ -580,7 +586,6 @@ function updateNetBadge(ms) {
 }
 
 async function hostTick(now) {
-  // 1) 유령 대기자 정리
   const aliveQueue = [];
   for (const [qid, q] of Object.entries(queue)) {
     if (!q || now - (q.ping || 0) > GHOST_TIMEOUT_MS) {
@@ -592,13 +597,11 @@ async function hostTick(now) {
   }
   aliveQueue.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
 
-  // 2) 현재 도전자 응답 없음 체크
   if (room.challenger && now - (room.challenger.ping || 0) > GHOST_TIMEOUT_MS) {
     await fb("room/challenger", "DELETE");
     room.challenger = null;
   }
 
-  // 3) 도전자가 없으면 다음 대기자 입장
   if (!room.challenger && aliveQueue.length > 0 && !room.paused && room.status === "playing") {
     const next = aliveQueue[0];
     await fb(`queue/${next.id}`, "DELETE");
@@ -621,7 +624,6 @@ async function hostTick(now) {
     interp.challenger.y = interp.challenger.ty = 300;
   }
 
-  // 4) invul 만료 시 0으로 정상 초기화
   if (room.host && room.host.invul > 0 && now >= room.host.invul) {
     room.host.invul = 0;
     await fb("room/host/invul", "PUT", 0);
@@ -658,7 +660,6 @@ async function selectAug(id) {
   else if (id === "doubleDmg") augs.doubleDmg = true;
   else if (id === "doma") augs.missRate = Math.min(30, (augs.missRate || 0) + 10);
   else if (id === "imcha") augs.nextImcha = true;
-  // yangbaraebo: 아무 효과 없음
 
   await fb("room", "PATCH", {
     paused: false,
@@ -685,7 +686,6 @@ function updateHUD(amIChallenger) {
   document.getElementById("dashBtn").style.display = isActive ? "flex" : "none";
   document.getElementById("atkBtn").style.display = isActive ? "flex" : "none";
 
-  // 증강 태그 표시
   const tags = document.getElementById("augTags");
   tags.innerHTML = "";
   const a = room.augs || {};
@@ -694,7 +694,6 @@ function updateHUD(amIChallenger) {
   if (a.missRate > 0) tags.innerHTML += `<span class="aug-tag">🪓 도마 MISS ${a.missRate}%</span>`;
   if (a.nextImcha) tags.innerHTML += `<span class="aug-tag">⚠️ 너 임차 대기</span>`;
 
-  // 대기열 표시
   const qList = document.getElementById("qList");
   const sorted = Object.values(queue).sort((x, y) => (x.joinedAt || 0) - (y.joinedAt || 0));
   qList.innerHTML = sorted.length === 0
@@ -705,7 +704,6 @@ function updateHUD(amIChallenger) {
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${q.nick}</span>
       </div>`).join("");
 
-  // 공격 버튼 상태
   const w = room.weapon || {};
   const myKey = role === "host" ? "host" : "challenger";
   const hasWeapon = isActive && w.state === "held" && w.holder === myKey;
@@ -722,7 +720,6 @@ function updateHUD(amIChallenger) {
     atkTxt.textContent = "무기없음";
   }
 
-  // 증강 모달 노출 (방장만)
   if (role === "host" && room.paused && room.augChoices) {
     if (document.getElementById("augModal").style.display !== "flex") {
       openAugModal(room.augChoices);
@@ -802,7 +799,7 @@ function triggerAttack() {
   atkTelegraph = { x: localMe.x, y: localMe.y, angle: localMe.angle, endAt: performance.now() + ATK_WINDUP * 1000 };
 }
 
-// ================= 물리 & 전투 판정 (매 프레임) =================
+// ================= 물리 & 전투 판정 =================
 async function executeAttackHit() {
   if (!room || !room.host || !room.challenger) return;
   const myKey = role === "host" ? "host" : "challenger";
@@ -818,13 +815,11 @@ async function executeAttackHit() {
   }
 
   const now = Date.now();
-  // 무적 체크
   if (target.invul && now < target.invul) {
     addFloat(target.x, target.y - 35, "무적!", "#38bdf8");
     return;
   }
 
-  // 도마 MISS 체크 (양래 공격 시)
   if (myKey === "host" && room.augs && room.augs.missRate > 0) {
     if (Math.random() * 100 < room.augs.missRate) {
       addFloat(target.x, target.y - 40, "MISS! (도마)", "#fbbf24");
@@ -832,7 +827,6 @@ async function executeAttackHit() {
     }
   }
 
-  // 1회 방어 체크 (양래 피격 시)
   if (targetKey === "host" && room.augs && room.augs.shield) {
     room.augs.shield = false;
     await fb("room/augs/shield", "PUT", false);
@@ -841,7 +835,6 @@ async function executeAttackHit() {
     return;
   }
 
-  // 데미지 계산
   let dmg = 1;
   if (myKey === "host" && room.augs && room.augs.doubleDmg) {
     dmg = 2;
@@ -858,12 +851,10 @@ async function executeAttackHit() {
   triggerHitFlash();
   addFloat(target.x, target.y - 40, `-${dmg} HP`, "#ef4444");
 
-  // 무기 소모
   await fb("room/weapon", "PATCH", { state: "idle", holder: null, timer: 0 });
 
   if (newHp <= 0) {
     if (targetKey === "challenger") {
-      // 양래가 도전자 처치
       const newKills = (room.kills || 0) + 1;
       const healHp = Math.min(5, (room.host.hp || 1) + 1);
       if (newKills >= (room.goal || 3)) {
@@ -872,7 +863,6 @@ async function executeAttackHit() {
           status: "ended", winner: "host", paused: false
         });
       } else {
-        // 증강 3개 랜덤 제시
         const shuffled = [...AUG_POOL].sort(() => Math.random() - 0.5).slice(0, 3);
         await fb("room", "PATCH", {
           kills: newKills, "host/hp": healHp, challenger: null,
@@ -880,7 +870,6 @@ async function executeAttackHit() {
         });
       }
     } else {
-      // 도전자가 양래 처치
       await fb("room", "PATCH", {
         "host/hp": 0, status: "ended", winner: "challenger", paused: false
       });
@@ -897,7 +886,6 @@ function updateLocal(dt) {
   const amIChallenger = (role === "viewer" && room.challenger && room.challenger.id === myId);
   const isActive = (role === "host") || amIChallenger;
 
-  // 대쉬 쿨다운 UI
   if (localMe.dashCd > 0) {
     localMe.dashCd = Math.max(0, localMe.dashCd - dt);
     document.getElementById("dashBtn").classList.add("cool");
@@ -907,7 +895,6 @@ function updateLocal(dt) {
     document.getElementById("dashCd").textContent = "대쉬";
   }
 
-  // 공격 선/후딜레이
   if (localAtkState === "windup") {
     localAtkTimer -= dt;
     if (localAtkTimer <= 0) {
@@ -921,7 +908,6 @@ function updateLocal(dt) {
     if (localAtkTimer <= 0) localAtkState = "idle";
   }
 
-  // 내 이동
   if (isActive && localAtkState !== "windup") {
     let dx = joy.dx, dy = joy.dy;
     if (keys["KeyW"] || keys["ArrowUp"]) dy -= 1;
@@ -945,7 +931,6 @@ function updateLocal(dt) {
     localMe.y = Math.max(PLAYER_R, Math.min(ARENA_H - PLAYER_R, localMe.y));
   }
 
-  // 방장 무기 타이머 & 획득 판정
   if (role === "host" && room.challenger && room.weapon) {
     const w = room.weapon;
     if (w.state === "idle") {
@@ -982,14 +967,12 @@ function updateLocal(dt) {
     }
   }
 
-  // 부드러운 보간 (Lerp)
   const lerp = 1 - Math.exp(-14 * dt);
   interp.host.x += (interp.host.tx - interp.host.x) * lerp;
   interp.host.y += (interp.host.ty - interp.host.y) * lerp;
   interp.challenger.x += (interp.challenger.tx - interp.challenger.x) * lerp;
   interp.challenger.y += (interp.challenger.ty - interp.challenger.y) * lerp;
 
-  // 플로팅 텍스트
   floatTexts = floatTexts.filter(f => { f.y -= 38 * dt; f.life -= dt; return f.life > 0; });
   shakeMag *= Math.exp(-12 * dt);
 }
@@ -1001,7 +984,6 @@ function renderLoop(now) {
   updateLocal(dt);
 
   ctx.save();
-  // 화면 스케일 맞춤 (중앙 정렬)
   const scale = Math.min(cv.width / ARENA_W, cv.height / ARENA_H);
   const ox = (cv.width - ARENA_W * scale) / 2 + (Math.random() - 0.5) * shakeMag;
   const oy = (cv.height - ARENA_H * scale) / 2 + (Math.random() - 0.5) * shakeMag;
@@ -1011,7 +993,6 @@ function renderLoop(now) {
   ctx.translate(ox, oy);
   ctx.scale(scale, scale);
 
-  // 배경
   if (imgs.bg.ok) {
     ctx.drawImage(imgs.bg, 0, 0, ARENA_W, ARENA_H);
   } else {
@@ -1022,7 +1003,6 @@ function renderLoop(now) {
   ctx.lineWidth = 6;
   ctx.strokeRect(0, 0, ARENA_W, ARENA_H);
 
-  // 무기 예고/스폰 렌더링
   if (room && room.weapon) {
     const w = room.weapon;
     if (w.state === "warn") {
@@ -1049,7 +1029,6 @@ function renderLoop(now) {
     }
   }
 
-  // 공격 예고 부채꼴
   if (atkTelegraph) {
     ctx.save();
     ctx.beginPath();
@@ -1061,7 +1040,6 @@ function renderLoop(now) {
     ctx.restore();
   }
 
-  // 캐릭터 그리기
   if (room && room.host) {
     const isMe = (role === "host");
     drawPlayer(
@@ -1079,7 +1057,6 @@ function renderLoop(now) {
     );
   }
 
-  // 플로팅 텍스트
   floatTexts.forEach(f => {
     ctx.save();
     ctx.globalAlpha = Math.max(0, f.life);
@@ -1102,23 +1079,24 @@ function drawPlayer(x, y, p, isHost) {
   const isInvul = p.invul && now < p.invul;
 
   ctx.save();
-  // 무적 깜빡임 (만료 시 반드시 불투명 1.0 복귀)
   if (isInvul && Math.floor(now / 80) % 2 === 0) {
     ctx.globalAlpha = 0.4;
   } else {
     ctx.globalAlpha = 1.0;
   }
 
-  // 그림자
-  ctx.beginPath();
-  ctx.ellipse(x, y + 22, 22, 9, 0, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(0,0,0,0.35)";
-  ctx.fill();
-
-  // 이미지
+  // 이미지 (그림자 제거 & 원본 비율 유지로 짜부 방지)
   const im = imgs[p.char];
-  if (im && im.ok) {
-    ctx.drawImage(im, x - 30, y - 34, 60, 60);
+  if (im && im.ok && im.naturalWidth > 0 && im.naturalHeight > 0) {
+    const maxSize = 64;
+    const ratio = im.naturalWidth / im.naturalHeight;
+    let dw = maxSize, dh = maxSize;
+    if (ratio >= 1) {
+      dh = maxSize / ratio;
+    } else {
+      dw = maxSize * ratio;
+    }
+    ctx.drawImage(im, x - dw / 2, y - dh / 2, dw, dh);
   } else {
     ctx.beginPath();
     ctx.arc(x, y, PLAYER_R, 0, Math.PI * 2);
