@@ -244,7 +244,9 @@
   </div>
 </div>
 
-<script>
+
+
+ <script>
 const DB_URL = "https://yangraebabo2-default-rtdb.firebaseio.com";
 const MAX_PLAYERS = 9, ARENA_W = 1000, ARENA_H = 600, ROUND_TIME = 30, SHRINK_START = 15, MAX_SHRINK_RATIO = 0.58;
 const TEAM_SHRINK_START = 60, TEAM_MAX_SHRINK_RATIO = 0.45;
@@ -297,6 +299,8 @@ let shakeMag = 0, floatTexts = [], atkTelegraph = null, slashEffects = [], weapo
 const keys = {}, joy = { active: false, id: null, dx: 0, dy: 0, cx: 0, cy: 0 };
 let localAtkState = "idle", localAtkTimer = 0;
 const prevPos = {};
+const interpPlayers = {};
+let lastSendTs = 0;
 const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
 function resize() { cv.width = window.innerWidth; cv.height = window.innerHeight; }
 window.addEventListener("resize", resize); resize();
@@ -489,7 +493,7 @@ async function syncLoop() {
     room = await fb("room", "GET"); lastPingMs = Math.round(performance.now() - t0); updateNetBadge(lastPingMs);
     if (!room) { if (role === "viewer") showResult("방 종료", "방장(양래)이 방을 나갔습니다.", true); return; }
     if (role === "viewer" && room.kicked?.[myId]) { fb(`room/kicked/${myId}`, "DELETE").catch(() => {}); showResult("추방됨", "방장(양래)에 의해 방에서 추방되었습니다.", true); return; }
-    if (room.status === "waiting") { openLobbyUI(); updateLobbyUI(); if (inGame) syncTimer = setTimeout(syncLoop, 180); return; }
+    if (room.status === "waiting") { openLobbyUI(); updateLobbyUI(); if (inGame) syncTimer = setTimeout(syncLoop, 350); return; }
     if (room.status === "playing") {
       if (room.roundStart && room.roundStart !== lastRoundStart) {
         lastRoundStart = room.roundStart;
@@ -510,13 +514,20 @@ async function syncLoop() {
         );
       }
       if (lobbyOpen) updateLobbyUI();
-      if (inGame) syncTimer = setTimeout(syncLoop, 200);
+      if (inGame) syncTimer = setTimeout(syncLoop, 350);
       return;
     }
     if (room.emote?.ts > lastEmoteTs) { lastEmoteTs = room.emote.ts; flyingEmotes.push({ emoji: room.emote.emoji || "😂", nick: room.emote.nick || "", x: room.emote.x || 500, y: ARENA_H - 40, life: 1.8 }); }
     if (room.weapon?.state === "spawned" && prevWeaponState !== "spawned") weaponSpawnAnim = 1.0; prevWeaponState = room.weapon?.state || "idle";
     if (room.host) { interp.host.tx = room.host.x; interp.host.ty = room.host.y; }
     if (room.challenger) { interp.challenger.tx = room.challenger.x; interp.challenger.ty = room.challenger.y; }
+    if (room.players) {
+      Object.values(room.players).forEach(p => {
+        if (!p?.id || p.id === myId) return;
+        if (!interpPlayers[p.id]) interpPlayers[p.id] = { x: p.x, y: p.y, tx: p.x, ty: p.y };
+        else { interpPlayers[p.id].tx = p.x; interpPlayers[p.id].ty = p.y; }
+      });
+    }
     const now = Date.now(), mode = getCurMode(), amIC = (role === "viewer" && room.challenger?.id === myId);
     if (mode === "normal") {
       if (role === "viewer" && room.status === "playing") {
@@ -524,11 +535,23 @@ async function syncLoop() {
         else if (wasChallenger || !queue[myId]?.nick) { wasChallenger = false; const e = { id: myId, nick: myNick, char: myChar, ping: now, joinedAt: now }; queue[myId] = e; fb(`queue/${myId}`, "PUT", e).catch(() => {}); }
       }
       if (role === "host") hostTick(now);
-      if (!room.paused && (role === "host" || amIC)) { const rx = Math.round(localMe.x), ry = Math.round(localMe.y), ra = Number(localMe.angle.toFixed(1)); if (rx !== lastSentX || ry !== lastSentY || ra !== lastSentAngle) { lastSentX = rx; lastSentY = ry; lastSentAngle = ra; fb(role === "host" ? "room/host" : "room/challenger", "PATCH", { x: rx, y: ry, angle: ra, ping: now }).catch(() => {}); } }
-    } else if (room.players?.[myId]?.alive) { const rx = Math.round(localMe.x), ry = Math.round(localMe.y), ra = Number(localMe.angle.toFixed(1)); if (rx !== lastSentX || ry !== lastSentY || ra !== lastSentAngle) { lastSentX = rx; lastSentY = ry; lastSentAngle = ra; fb(`room/players/${myId}`, "PATCH", { x: rx, y: ry, angle: ra }).catch(() => {}); } }
+      if (!room.paused && (role === "host" || amIC) && now - lastSendTs >= 85) {
+        const rx = Math.round(localMe.x), ry = Math.round(localMe.y), ra = Number(localMe.angle.toFixed(1));
+        if (Math.hypot(rx - lastSentX, ry - lastSentY) >= 4 || ra !== lastSentAngle) {
+          lastSendTs = now; lastSentX = rx; lastSentY = ry; lastSentAngle = ra;
+          fb(role === "host" ? "room/host" : "room/challenger", "PATCH", { x: rx, y: ry, angle: ra, ping: now }).catch(() => {});
+        }
+      }
+    } else if (room.players?.[myId]?.alive && now - lastSendTs >= 85) {
+      const rx = Math.round(localMe.x), ry = Math.round(localMe.y), ra = Number(localMe.angle.toFixed(1));
+      if (Math.hypot(rx - lastSentX, ry - lastSentY) >= 4 || ra !== lastSentAngle) {
+        lastSendTs = now; lastSentX = rx; lastSentY = ry; lastSentAngle = ra;
+        fb(`room/players/${myId}`, "PATCH", { x: rx, y: ry, angle: ra }).catch(() => {});
+      }
+    }
     updateHUD(amIC);
   } catch (_) { updateNetBadge(-1); }
-  if (inGame) syncTimer = setTimeout(syncLoop, 55);
+  if (inGame) syncTimer = setTimeout(syncLoop, 65);
 }
 function updateNetBadge(ms) { const el = document.getElementById("netBadge"); if (ms < 0) { el.textContent = "🔴 연결 불안정"; return; } el.textContent = `${ms < 120 ? "🟢" : ms < 280 ? "🟡" : "🔴"} ${ms}ms`; }
 async function hostTick(now) {
@@ -771,7 +794,10 @@ function updateLocal(dt) {
       else for (const p of Object.values(room.players || {})) { if (!p?.alive || (mode === "boss" && p.id === room.bossId)) continue; const px = p.id === myId ? localMe.x : p.x, py = p.id === myId ? localMe.y : p.y; if (Math.hypot(px - w.x, py - w.y) < WEAPON_PICKUP_R) { w.state = "held"; w.holder = p.id; w.holdLeft = WEAPON_HOLD_TIME; localWeaponTimer = 0; fb("room/weapon", "PUT", w).catch(() => {}); sfx.pickup(); break; } }
     } else if (w.state === "held") { localWeaponTimer += dt; w.holdLeft = Math.max(0, WEAPON_HOLD_TIME - localWeaponTimer); if (localWeaponTimer >= WEAPON_HOLD_TIME) { w.state = "idle"; w.holder = null; localWeaponTimer = 0; fb("room/weapon", "PUT", w).catch(() => {}); } }
   }
-  const lp = 1 - Math.exp(-10 * dt); interp.host.x += (interp.host.tx - interp.host.x) * lp; interp.host.y += (interp.host.ty - interp.host.y) * lp; interp.challenger.x += (interp.challenger.tx - interp.challenger.x) * lp; interp.challenger.y += (interp.challenger.ty - interp.challenger.y) * lp;
+  const lp = 1 - Math.exp(-12 * dt);
+  interp.host.x += (interp.host.tx - interp.host.x) * lp; interp.host.y += (interp.host.ty - interp.host.y) * lp;
+  interp.challenger.x += (interp.challenger.tx - interp.challenger.x) * lp; interp.challenger.y += (interp.challenger.ty - interp.challenger.y) * lp;
+  Object.values(interpPlayers).forEach(ip => { ip.x += (ip.tx - ip.x) * lp; ip.y += (ip.ty - ip.y) * lp; });
   floatTexts = floatTexts.filter(f => { f.y -= 38 * dt; f.life -= dt; return f.life > 0; }); flyingEmotes = flyingEmotes.filter(e => { e.y -= 95 * dt; e.life -= dt; return e.life > 0; }); slashEffects = slashEffects.filter(s => { s.life -= dt; return s.life > 0; }); shakeMag *= Math.exp(-12 * dt);
 }
 function renderLoop(now) {
@@ -839,7 +865,7 @@ function renderLoop(now) {
   if (mode === "normal") {
     if (room?.host) drawPlayer(role === "host" ? localMe.x : interp.host.x, role === "host" ? localMe.y : interp.host.y, room.host, true, role === "host" ? localMe.angle : (room.host.angle || 0), null, false);
     if (room?.challenger) { const m = (role === "viewer" && room.challenger.id === myId); drawPlayer(m ? localMe.x : interp.challenger.x, m ? localMe.y : interp.challenger.y, room.challenger, false, m ? localMe.angle : (room.challenger.angle || Math.PI), null, false); }
-  } else if (room?.players) { Object.values(room.players).forEach(p => { if (!p?.alive) return; const m = p.id === myId, ib = (mode === "boss" && p.id === room.bossId), bc = mode === "boss" ? (ib ? "#ef4444" : null) : (TEAM_COLORS[p.team] || null); drawPlayer(m ? localMe.x : p.x, m ? localMe.y : p.y, p, p.id === room.host?.id || ib, m ? localMe.angle : (p.angle || 0), bc, ib); }); }
+  } else if (room?.players) { Object.values(room.players).forEach(p => { if (!p?.alive) return; const m = p.id === myId, ib = (mode === "boss" && p.id === room.bossId), bc = mode === "boss" ? (ib ? "#ef4444" : null) : (TEAM_COLORS[p.team] || null), ip = interpPlayers[p.id]; drawPlayer(m ? localMe.x : (ip ? ip.x : p.x), m ? localMe.y : (ip ? ip.y : p.y), p, p.id === room.host?.id || ib, m ? localMe.angle : (p.angle || 0), bc, ib); }); }
   floatTexts.forEach(f => { ctx.save(); ctx.globalAlpha = Math.max(0, f.life); ctx.font = "900 20px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = f.color; ctx.strokeStyle = "#000"; ctx.lineWidth = 4; ctx.strokeText(f.text, f.x, f.y); ctx.fillText(f.text, f.x, f.y); ctx.restore(); });
   flyingEmotes.forEach(e => { ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, e.life)); ctx.font = "44px sans-serif"; ctx.textAlign = "center"; ctx.fillText(e.emoji, e.x, e.y); if (e.nick) { ctx.font = "bold 14px sans-serif"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = 3; ctx.strokeText(e.nick, e.x, e.y + 24); ctx.fillText(e.nick, e.x, e.y + 24); } ctx.restore(); });
   ctx.restore(); if (inGame) rafId = requestAnimationFrame(renderLoop);
@@ -897,4 +923,3 @@ function drawPlayer(x, y, p, isHost, facingAngle, borderColor, isBoss) {
 </script>
 </body>
 </html>
- 
