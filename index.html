@@ -537,21 +537,51 @@ document.getElementById("atkBtn").addEventListener("click", triggerAttack);
 function triggerDash() { initAudio(); if (!inGame || !room || room.status !== "playing" || room.paused || amIBoss() || localMe.dashCd > 0) return; let dx = joy.dx, dy = joy.dy; if (keys["KeyW"] || keys["ArrowUp"]) dy -= 1; if (keys["KeyS"] || keys["ArrowDown"]) dy += 1; if (keys["KeyA"] || keys["ArrowLeft"]) dx -= 1; if (keys["KeyD"] || keys["ArrowRight"]) dx += 1; const l = Math.hypot(dx, dy); if (l > 0.01) { dx /= l; dy /= l; } else { dx = Math.cos(localMe.angle); dy = Math.sin(localMe.angle); } localMe.dashDx = dx; localMe.dashDy = dy; localMe.dashT = DASH_DUR; localMe.dashCd = getCurMode() === "boss" ? BOSS_MODE_USER_DASH_CD : DASH_CD; sfx.dash(); }
 function triggerAttack() { initAudio(); if (!inGame || !room || room.status !== "playing" || room.paused || amIBoss()) return; const w = room.weapon || {}, mk = role === "host" ? "host" : "challenger"; if (w.state !== "held" || (w.holder !== mk && w.holder !== myId) || localAtkState !== "idle") return; localAtkState = "windup"; localAtkTimer = ATK_WINDUP; atkTelegraph = { x: localMe.x, y: localMe.y, angle: localMe.angle }; }
 async function executeAttackHit() {
-  if (!room?.weapon) return; slashEffects.push({ x: localMe.x, y: localMe.y, angle: localMe.angle, life: 0.22 }); sfx.swing(); localWeaponTimer = 0; room.weapon.state = "idle"; room.weapon.holder = null; fb("room/weapon", "PATCH", { state: "idle", holder: null, timer: 0, holdLeft: 0 }).catch(() => {});
+  if (!room?.weapon) return;
+  slashEffects.push({ x: localMe.x, y: localMe.y, angle: localMe.angle, life: 0.22 });
+  sfx.swing();
+  localWeaponTimer = 0;
+  room.weapon.state = "idle";
+  room.weapon.holder = null;
+  fb("room/weapon", "PATCH", { state: "idle", holder: null, timer: 0, holdLeft: 0 }).catch(() => {});
   const mode = getCurMode();
   if (mode !== "normal") {
-    const mp = room.players?.[myId]; if (!mp) return;
+    const mp = room.players?.[myId];
+    if (!mp) return;
     for (const t of Object.values(room.players || {}).filter(p => p?.alive && p.id !== myId)) {
       if ((mode === "team" && t.team === mp.team) || (mode === "boss" && t.id !== room.bossId)) continue;
-      const dx = t.x - localMe.x, dy = t.y - localMe.y; if (Math.hypot(dx, dy) > ATK_RANGE + PLAYER_R * 0.9) continue;
-      let df = Math.atan2(dy, dx) - localMe.angle; while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2; if (Math.abs(df) > 0.85) continue;
-      t.hp = Math.max(0, (t.hp || 1) - 1); t.alive = t.hp > 0; sfx.hit(); shakeMag = 12; triggerHitFlash(); await fb(`room/players/${t.id}`, "PATCH", { hp: t.hp, alive: t.alive });
-      if (mode === "boss" && t.id === room.bossId) {
-        room.bossDamage = room.bossDamage || {}; const dr = room.bossDamage[myId] || { nick: myNick, char: myChar, dmg: 0 }; dr.dmg++; room.bossDamage[myId] = dr; fb(`room/bossDamage/${myId}`, "PUT", dr).catch(() => {});
-        if (!t.alive) { sfx.kill(); await fb("room", "PATCH", { status: "ended", winner: "challenger", winText: "🎉 도전자가 보스를 처치했습니다!" }); }
+      const isTargetBoss = (mode === "boss" && t.id === room.bossId);
+      const hitRadius = isTargetBoss ? (PLAYER_R * 2.5) : (PLAYER_R * 0.9);
+      const dx = t.x - localMe.x, dy = t.y - localMe.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > ATK_RANGE + hitRadius) continue;
+      let df = Math.atan2(dy, dx) - localMe.angle;
+      while (df > Math.PI) df -= Math.PI * 2;
+      while (df < -Math.PI) df += Math.PI * 2;
+      if (!(isTargetBoss && dist <= hitRadius + 30) && Math.abs(df) > (isTargetBoss ? 1.1 : 0.85)) continue;
+      t.hp = Math.max(0, Number(t.hp ?? 1) - 1);
+      t.alive = t.hp > 0;
+      sfx.hit(); shakeMag = 12; triggerHitFlash();
+      addFloat(t.x, t.y - 45, "-1", "#f87171");
+      await fb(`room/players/${t.id}`, "PATCH", { hp: t.hp, alive: t.alive });
+      if (isTargetBoss) {
+        room.bossDamage = room.bossDamage || {};
+        const dr = room.bossDamage[myId] || { nick: myNick, char: myChar, dmg: 0 };
+        dr.dmg++;
+        room.bossDamage[myId] = dr;
+        fb(`room/bossDamage/${myId}`, "PUT", dr).catch(() => {});
+        if (!t.alive) {
+          sfx.kill();
+          await fb("room", "PATCH", { status: "ended", winner: "challenger", winText: "🎉 도전자가 보스를 처치했습니다!" });
+        }
       } else if (mode === "team" && !t.alive) {
         const at = new Set(Object.values(room.players).filter(p => p?.alive).map(p => p.team));
-        if (at.size <= 1) { const wt = [...at][0] || mp.team, ns = Object.values(room.players).filter(p => p?.team === wt).map(p => p.nick).join(", "); sfx.kill(); await fb("room", "PATCH", { status: "ended", winner: "team", winText: `🏆 ${TEAM_NAMES[wt]||wt} 승리!\n팀원: ${ns}` }); }
+        if (at.size <= 1) {
+          const wt = [...at][0] || mp.team;
+          const ns = Object.values(room.players).filter(p => p?.team === wt).map(p => p.nick).join(", ");
+          sfx.kill();
+          await fb("room", "PATCH", { status: "ended", winner: "team", winText: `🏆 ${TEAM_NAMES[wt]||wt} 승리!\n팀원: ${ns}` });
+        }
       }
     }
     return;
@@ -604,7 +634,11 @@ function renderLoop(now) {
   const mode = getCurMode(), isWide = (mode === "team" || mode === "boss"), zone = getZone(), tLeft = getTimeLeft();
   ctx.save(); ctx.fillStyle = "#064e3b"; ctx.fillRect(0, 0, cv.width, cv.height);
   let scale, camX = ARENA_W / 2, camY = ARENA_H / 2;
-  if (isWide) {
+  if (amIBoss()) {
+    scale = Math.min(cv.width / ARENA_W, cv.height / ARENA_H) * 0.95;
+    camX = ARENA_W / 2;
+    camY = ARENA_H / 2;
+  } else if (isWide) {
     scale = Math.max(cv.width / ARENA_W, cv.height / ARENA_H) * 1.15;
     camX = localMe.x;
     camY = localMe.y;
@@ -670,7 +704,7 @@ function renderLoop(now) {
   ctx.restore(); if (inGame) rafId = requestAnimationFrame(renderLoop);
 }
 function drawPlayer(x, y, p, isHost, facingAngle, borderColor, isBoss) {
-  const now = Date.now(), isWide = (getCurMode() === "team" || getCurMode() === "boss"), base = isHost ? HOST_CHAR_SIZE : CHAL_CHAR_SIZE, ms = isBoss ? base * 5 : (isWide ? base * 0.6 : base);
+  const now = Date.now(), isWide = (getCurMode() === "team" || getCurMode() === "boss"), base = isHost ? HOST_CHAR_SIZE : CHAL_CHAR_SIZE, ms = isBoss ? base * 2.5 : (isWide ? base * 0.6 : base);
   ctx.save(); ctx.globalAlpha = (p.invul && now < p.invul && Math.floor(now / 80) % 2 === 0) ? 0.4 : 1.0; ctx.translate(x, y);
   const im = imgs[p.char || (isHost ? "yangrae" : "tannong")];
   if (im?.ok && im.naturalWidth > 0) {
@@ -684,7 +718,7 @@ function drawPlayer(x, y, p, isHost, facingAngle, borderColor, isBoss) {
     }
     ctx.drawImage(im, -dw / 2, -dh / 2, dw, dh);
   } else {
-    ctx.beginPath(); ctx.arc(0, 0, PLAYER_R * (isBoss ? 5 : (isWide ? 0.6 : 1)), 0, Math.PI * 2);
+    ctx.beginPath(); ctx.arc(0, 0, PLAYER_R * (isBoss ? 2.5 : (isWide ? 0.6 : 1)), 0, Math.PI * 2);
     ctx.fillStyle = isHost ? "#e11d48" : "#38bdf8"; ctx.fill();
     if (borderColor) { ctx.strokeStyle = borderColor; ctx.lineWidth = isBoss ? 10 : 5; ctx.stroke(); }
   }
