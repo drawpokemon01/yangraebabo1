@@ -131,7 +131,6 @@
     background: linear-gradient(135deg,#f43f5e,#e11d48); border-color: #fff; color: #fff;
     box-shadow: 0 0 18px rgba(244,63,94,.85);
   }
-  .w-btn-img { width: 34px; height: 34px; object-fit: contain; image-rendering: pixelated; }
 
   #hitFlash {
     position: fixed; inset: 0; background: rgba(239,68,68,.42);
@@ -190,7 +189,7 @@
     <div style="font-size:12px;color:#cbd5e1">방장(양래) 방 개설</div>
     <div class="pwcol">
       <div class="pwrow">
-        <input type="password" id="pwIn" class="pwin" placeholder="패스워드 (1231)">
+        <input type="password" id="pwIn" class="pwin" placeholder="패스워드 입력">
         <input type="number" id="goalIn" class="pwin" style="max-width:85px" value="3" min="1" max="20" title="목표 처치 수">
       </div>
       <button class="pwbtn" onclick="createHostRoom()">👑 방장 양래로 방 개설</button>
@@ -300,37 +299,33 @@ let myNick = localStorage.getItem("yr_nick") || "익명";
 document.getElementById("nickInput").value = myNick;
 
 let role = null; // 'host' | 'viewer'
-let myChar = "tannong"; // 'yangrae' | 'tannong' | 'chotnong'
+let myChar = "tannong";
 let inGame = false;
 let syncTimer = null;
 let heartbeatTimer = null;
 let rafId = null;
 let lastTime = performance.now();
 
-// 서버 동기화 스냅샷
 let room = null;
 let queue = {};
 let lastPingMs = 0;
 
-// 로컬 물리/보간 상태
 const localMe = { x: 250, y: 300, angle: 0, dashT: 0, dashCd: 0, dashDx: 0, dashDy: 0 };
 const interp = {
   host: { x: 250, y: 300, tx: 250, ty: 300 },
   challenger: { x: 750, y: 300, tx: 750, ty: 300 }
 };
 
-// 연출 상태
 let shakeMag = 0;
 let floatTexts = [];
 let atkTelegraph = null;
+let localWeaponTimer = 0;
 
-// 입력 상태
 const keys = {};
 const joy = { active: false, id: null, dx: 0, dy: 0, cx: 0, cy: 0 };
-let localAtkState = "idle"; // 'idle' | 'windup' | 'recover'
+let localAtkState = "idle";
 let localAtkTimer = 0;
 
-// 캔버스
 const cv = document.getElementById("cv");
 const ctx = cv.getContext("2d");
 function resize() { cv.width = window.innerWidth; cv.height = window.innerHeight; }
@@ -398,6 +393,7 @@ async function createHostRoom() {
   role = "host";
   myChar = "yangrae";
   localMe.x = 240; localMe.y = 300;
+  localWeaponTimer = 0;
   const now = Date.now();
 
   const initRoom = {
@@ -525,7 +521,12 @@ async function syncLoop() {
     lastPingMs = Math.round(performance.now() - t0);
     updateNetBadge(lastPingMs);
 
+    // 방장은 자신의 로컬 무기 상태를 덮어쓰지 않도록 유지
+    const prevWeapon = (role === "host" && room && room.weapon) ? room.weapon : null;
     room = rData;
+    if (role === "host" && room && prevWeapon) {
+      room.weapon = prevWeapon;
+    }
     queue = qData || {};
 
     if (!room) {
@@ -713,7 +714,7 @@ function updateHUD(amIChallenger) {
   if (hasWeapon) {
     atkBtn.classList.add("ready");
     atkIcon.textContent = weaponEmoji[w.type] || "⚔️";
-    atkTxt.textContent = `${Math.max(0, w.holdLeft).toFixed(1)}s`;
+    atkTxt.textContent = `${Math.max(0, w.holdLeft || 0).toFixed(1)}s`;
   } else {
     atkBtn.classList.remove("ready");
     atkIcon.textContent = "⚔️";
@@ -851,7 +852,11 @@ async function executeAttackHit() {
   triggerHitFlash();
   addFloat(target.x, target.y - 40, `-${dmg} HP`, "#ef4444");
 
-  await fb("room/weapon", "PATCH", { state: "idle", holder: null, timer: 0 });
+  localWeaponTimer = 0;
+  room.weapon.state = "idle";
+  room.weapon.holder = null;
+  room.weapon.holdLeft = 0;
+  await fb("room/weapon", "PATCH", { state: "idle", holder: null, timer: 0, holdLeft: 0 });
 
   if (newHp <= 0) {
     if (targetKey === "challenger") {
@@ -931,11 +936,12 @@ function updateLocal(dt) {
     localMe.y = Math.max(PLAYER_R, Math.min(ARENA_H - PLAYER_R, localMe.y));
   }
 
+  // 방장 무기 타이머 (로컬 변수 사용으로 서버 덮어쓰기 방지)
   if (role === "host" && room.challenger && room.weapon) {
     const w = room.weapon;
     if (w.state === "idle") {
-      w.timer = (w.timer || 0) + dt;
-      if (w.timer >= WEAPON_WARN_TIME) {
+      localWeaponTimer += dt;
+      if (localWeaponTimer >= WEAPON_WARN_TIME) {
         w.state = "warn";
         w.type = ["w1", "w2", "w3"][Math.floor(Math.random() * 3)];
         w.x = Math.round(140 + Math.random() * (ARENA_W - 280));
@@ -943,8 +949,8 @@ function updateLocal(dt) {
         fb("room/weapon", "PUT", w);
       }
     } else if (w.state === "warn") {
-      w.timer += dt;
-      if (w.timer >= WEAPON_SPAWN_TIME) {
+      localWeaponTimer += dt;
+      if (localWeaponTimer >= WEAPON_SPAWN_TIME) {
         w.state = "spawned";
         fb("room/weapon/state", "PUT", "spawned");
       }
@@ -953,15 +959,19 @@ function updateLocal(dt) {
       const dc = Math.hypot(room.challenger.x - w.x, room.challenger.y - w.y);
       if (dh < PLAYER_R + 24) {
         w.state = "held"; w.holder = "host"; w.holdLeft = WEAPON_HOLD_TIME;
+        localWeaponTimer = 0;
         fb("room/weapon", "PUT", w);
       } else if (dc < PLAYER_R + 24) {
         w.state = "held"; w.holder = "challenger"; w.holdLeft = WEAPON_HOLD_TIME;
+        localWeaponTimer = 0;
         fb("room/weapon", "PUT", w);
       }
     } else if (w.state === "held") {
-      w.holdLeft -= dt;
-      if (w.holdLeft <= 0) {
+      localWeaponTimer += dt;
+      w.holdLeft = Math.max(0, WEAPON_HOLD_TIME - localWeaponTimer);
+      if (localWeaponTimer >= WEAPON_HOLD_TIME) {
         w.state = "idle"; w.holder = null; w.timer = 0; w.holdLeft = 0;
+        localWeaponTimer = 0;
         fb("room/weapon", "PUT", w);
       }
     }
@@ -1085,10 +1095,10 @@ function drawPlayer(x, y, p, isHost) {
     ctx.globalAlpha = 1.0;
   }
 
-  // 이미지 (그림자 제거 & 원본 비율 유지로 짜부 방지)
+  // 이미지 (그림자 제거 & 원본 비율 유지, 양래 크기 확대)
+  const maxSize = isHost ? 96 : 64;
   const im = imgs[p.char];
   if (im && im.ok && im.naturalWidth > 0 && im.naturalHeight > 0) {
-    const maxSize = 64;
     const ratio = im.naturalWidth / im.naturalHeight;
     let dw = maxSize, dh = maxSize;
     if (ratio >= 1) {
@@ -1099,30 +1109,31 @@ function drawPlayer(x, y, p, isHost) {
     ctx.drawImage(im, x - dw / 2, y - dh / 2, dw, dh);
   } else {
     ctx.beginPath();
-    ctx.arc(x, y, PLAYER_R, 0, Math.PI * 2);
+    ctx.arc(x, y, isHost ? PLAYER_R + 8 : PLAYER_R, 0, Math.PI * 2);
     ctx.fillStyle = isHost ? "#e11d48" : "#38bdf8";
     ctx.fill();
   }
   ctx.restore();
 
-  // 닉네임 & 체력 칸
+  // 닉네임 & 체력 칸 (커진 양래 키에 맞춰 높이 조정)
+  const topOffset = isHost ? 64 : 50;
   ctx.font = "bold 13px sans-serif";
   ctx.textAlign = "center";
   ctx.fillStyle = "#fff";
   ctx.strokeStyle = "#000";
   ctx.lineWidth = 3;
-  ctx.strokeText(p.nick, x, y - 50);
-  ctx.fillText(p.nick, x, y - 50);
+  ctx.strokeText(p.nick, x, y - topOffset);
+  ctx.fillText(p.nick, x, y - topOffset);
 
   const maxHp = p.maxHp || (isHost ? 5 : 3);
   const bw = 12, gap = 3;
   const totalW = maxHp * bw + (maxHp - 1) * gap;
   for (let i = 0; i < maxHp; i++) {
     ctx.fillStyle = i < p.hp ? (isHost ? "#facc15" : "#4ade80") : "rgba(15,23,42,0.8)";
-    ctx.fillRect(x - totalW / 2 + i * (bw + gap), y - 42, bw, 7);
+    ctx.fillRect(x - totalW / 2 + i * (bw + gap), y - topOffset + 8, bw, 7);
     ctx.strokeStyle = "#000";
     ctx.lineWidth = 1;
-    ctx.strokeRect(x - totalW / 2 + i * (bw + gap), y - 42, bw, 7);
+    ctx.strokeRect(x - totalW / 2 + i * (bw + gap), y - topOffset + 8, bw, 7);
   }
 }
 </script>
