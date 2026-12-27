@@ -46,7 +46,7 @@
   }
   .mcard {
     background: #1e293b; border: 2px solid #38bdf8; border-radius: 20px;
-    padding: 20px; width: 100%; max-width: 370px; color: #fff; position: relative; text-align: center;
+    padding: 20px; width: 100%; max-width: 390px; color: #fff; position: relative; text-align: center;
   }
   .mclose { position: absolute; top: 12px; right: 15px; background: none; border: none; color: #94a3b8; font-size: 20px; cursor: pointer; }
   .vbtns { display: flex; gap: 10px; margin: 10px 0 14px; }
@@ -60,55 +60,147 @@
   .pwbtn { padding: 10px 14px; background: #db2777; color: #fff; font-weight: bold; border: none; border-radius: 10px; cursor: pointer; white-space: nowrap; }
   #err { color: #f87171; font-size: 12px; margin-top: 6px; display: none; }
 
-  /* 대기실(방 화면) - 로비 배경 재활용 */
+  /* 보스 레이드 데미지 기여도 순위표 */
+  #dmgBoard {
+    display: none; flex-direction: column; gap: 6px;
+    margin: 12px 0 16px; max-height: 220px; overflow-y: auto; text-align: left;
+  }
+  .dmg-row {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(15, 23, 42, 0.9); border: 1px solid #475569;
+    padding: 7px 10px; border-radius: 10px; font-size: 13px; font-weight: bold;
+  }
+  .dmg-row.top1 { border-color: #facc15; background: rgba(250, 204, 21, 0.16); }
+  .dmg-rank { width: 30px; text-align: center; font-size: 14px; flex-shrink: 0; }
+  .dmg-avatar { width: 24px; height: 24px; border-radius: 6px; object-fit: contain; background: #0f172a; }
+  .dmg-nick { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dmg-val { color: #facc15; font-size: 12px; white-space: nowrap; }
+
+  /* 대기실(방 화면) - 로비 배경 재활용 3단 구성 */
   #lobbyModal {
     display: none; position: fixed; inset: 0;
     background: #0f172a url('title.png') center/cover no-repeat;
-    z-index: 26; justify-content: center; align-items: center; padding: 16px;
+    z-index: 26; justify-content: center; align-items: center; padding: 14px; overflow-y: auto;
   }
   #lobbyModal::before {
     content: ""; position: absolute; inset: 0;
     background: rgba(9, 13, 22, 0.72); backdrop-filter: blur(2px); z-index: 0;
   }
-  .lobby-card {
+  .lobby-wrap {
     position: relative; z-index: 1;
+    display: flex; align-items: flex-start; justify-content: center;
+    gap: 14px; width: 100%; max-width: 960px; flex-wrap: wrap;
+  }
+  .boss-panel {
+    display: none; flex-direction: column; gap: 10px;
+    background: rgba(15, 23, 42, 0.92); border: 2px solid #f43f5e;
+    border-radius: 18px; padding: 16px; width: 225px; color: #fff;
+    box-shadow: 0 10px 24px rgba(0,0,0,.6);
+  }
+  .boss-panel h3 { font-size: 15px; color: #fda4af; text-align: center; }
+  .bp-row { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #cbd5e1; text-align: left; }
+  .bp-in {
+    width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #64748b;
+    background: #0f172a; color: #facc15; font-size: 15px; font-weight: 800;
+    outline: none; user-select: text; -webkit-user-select: text;
+  }
+  .bp-fixed {
+    background: rgba(244, 63, 94, 0.16); border: 1px solid rgba(244, 63, 94, 0.5);
+    padding: 8px 10px; border-radius: 8px; font-size: 12px; font-weight: bold; color: #fecdd3;
+  }
+  .team-panel {
+    display: none; flex-direction: column; gap: 8px;
+    background: rgba(15, 23, 42, 0.92); border: 2px solid #22c55e;
+    border-radius: 18px; padding: 16px; width: 225px; color: #fff;
+    box-shadow: 0 10px 24px rgba(0,0,0,.6);
+  }
+  .team-panel h3 { font-size: 15px; color: #86efac; text-align: center; margin-bottom: 2px; }
+  .tsize-btn {
+    padding: 10px; border-radius: 10px; border: 2px solid #475569;
+    background: #1e293b; color: #e2e8f0; font-size: 14px; font-weight: 800; cursor: pointer;
+  }
+  .tsize-btn.active {
+    border-color: #facc15; background: #16a34a; color: #fff;
+    box-shadow: 0 0 10px rgba(34, 197, 94, 0.5);
+  }
+  .lobby-card {
     background: rgba(15, 23, 42, 0.9); border: 2px solid #38bdf8; border-radius: 20px;
-    padding: 20px; width: 100%; max-width: 390px; color: #fff; text-align: center;
+    padding: 18px; width: 100%; max-width: 430px; color: #fff; text-align: center;
     box-shadow: 0 12px 32px rgba(0,0,0,.65);
   }
   .lobby-count { font-size: 13px; color: #facc15; font-weight: bold; margin: 6px 0 12px; }
   .lobby-list {
     display: flex; flex-direction: column; gap: 8px;
-    max-height: 410px; overflow-y: auto; margin-bottom: 14px; text-align: left;
+    max-height: 360px; overflow-y: auto; margin-bottom: 14px; text-align: left;
   }
   .lobby-item {
-    display: flex; align-items: center; gap: 12px;
+    display: flex; align-items: center; gap: 10px;
     background: rgba(30, 41, 59, 0.95); border: 2px solid #475569;
-    padding: 8px 12px; border-radius: 12px; font-size: 16px; font-weight: 800;
+    padding: 7px 10px; border-radius: 12px; font-size: 15px; font-weight: 800;
     box-shadow: 0 2px 6px rgba(0,0,0,.35);
   }
   .lobby-item.host {
     border-color: #facc15;
     background: linear-gradient(90deg, rgba(250, 204, 21, 0.22), rgba(30, 41, 59, 0.95));
   }
+  .lobby-item.team-red { border-color: #ef4444; background: linear-gradient(90deg, rgba(239,68,68,.22), rgba(30,41,59,.95)); }
+  .lobby-item.team-blue { border-color: #3b82f6; background: linear-gradient(90deg, rgba(59,130,246,.22), rgba(30,41,59,.95)); }
+  .lobby-item.team-yellow { border-color: #eab308; background: linear-gradient(90deg, rgba(234,179,8,.22), rgba(30,41,59,.95)); }
+  .lobby-item.boss-target { border-color: #ef4444; box-shadow: 0 0 10px rgba(239,68,68,.55); }
   .lobby-avatar {
-    width: 36px; height: 36px; border-radius: 8px; object-fit: contain;
+    width: 34px; height: 34px; border-radius: 8px; object-fit: contain;
     background: #0f172a; border: 1px solid rgba(255,255,255,0.2); padding: 2px; flex-shrink: 0;
   }
-  .lobby-nick {
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    letter-spacing: 0.2px;
-  }
+  .lobby-nick { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0.2px; }
   .lobby-role { margin-left: auto; font-size: 11px; color: #94a3b8; font-weight: bold; flex-shrink: 0; }
+  .boss-pick-btn {
+    margin-left: 6px; padding: 5px 8px; font-size: 11px; font-weight: bold;
+    color: #0f172a; background: #facc15; border: none; border-radius: 8px; cursor: pointer; flex-shrink: 0;
+  }
+  .boss-pick-btn.selected { background: #22c55e; color: #fff; }
+  .team-picks { display: flex; gap: 4px; margin-left: 6px; flex-shrink: 0; }
+  .t-dot {
+    width: 22px; height: 22px; border-radius: 6px; border: 2px solid rgba(255,255,255,0.25);
+    cursor: pointer; transition: transform .1s, border-color .1s;
+  }
+  .t-dot.red { background: #ef4444; }
+  .t-dot.blue { background: #3b82f6; }
+  .t-dot.yellow { background: #eab308; }
+  .t-dot.selected { border-color: #fff; box-shadow: 0 0 8px #fff; transform: scale(1.08); }
   .kick-btn {
     margin-left: 6px; padding: 5px 9px; font-size: 11px; font-weight: bold;
     color: #fff; background: #e11d48; border: none; border-radius: 8px; cursor: pointer; flex-shrink: 0;
   }
-  .kick-btn:hover { background: #be123c; }
+  .mode-panel {
+    display: flex; flex-direction: column; gap: 8px;
+    background: rgba(15, 23, 42, 0.92); border: 2px solid #38bdf8;
+    border-radius: 18px; padding: 14px; width: 175px; color: #fff;
+    box-shadow: 0 10px 24px rgba(0,0,0,.6);
+  }
+  .mode-panel h3 { font-size: 14px; color: #38bdf8; text-align: center; margin-bottom: 2px; }
+  .mode-btn {
+    padding: 12px 10px; border-radius: 12px; border: 2px solid #475569;
+    background: #1e293b; color: #e2e8f0; font-size: 14px; font-weight: 800; cursor: pointer;
+  }
+  .mode-btn.active {
+    border-color: #facc15; background: linear-gradient(135deg, #e11d48, #be123c);
+    color: #fff; box-shadow: 0 0 14px rgba(244, 63, 94, 0.55);
+  }
+  .mode-btn:disabled { cursor: default; opacity: 0.75; }
 
   /* 게임 화면 */
   #game { display: none; position: fixed; inset: 0; background: #064e3b; z-index: 10; }
   canvas { width: 100%; height: 100%; display: block; }
+
+  /* 상단 중앙 대형 보스 HP 바 */
+  #bossHpBar {
+    display: none; position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+    width: min(460px, 56vw); z-index: 16; pointer-events: none;
+    background: rgba(15,23,42,.88); border: 2px solid #ef4444; border-radius: 14px; padding: 6px 10px;
+  }
+  .bhp-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 900; color: #fecaca; margin-bottom: 4px; }
+  .bhp-track { width: 100%; height: 14px; background: #0f172a; border-radius: 8px; overflow: hidden; border: 1px solid #7f1d1d; }
+  .bhp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #dc2626, #f43f5e, #fb7185); transition: width .12s; }
 
   /* HUD 좌측 */
   .hud-left { position: fixed; top: 12px; left: 14px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; z-index: 15; }
@@ -135,15 +227,19 @@
   }
   .qbox {
     background: rgba(15,23,42,.85); border: 1px solid #475569; border-radius: 14px;
-    padding: 8px; width: 145px; color: #fff;
+    padding: 8px; width: 155px; color: #fff;
   }
   .qtitle { font-size: 11px; color: #94a3b8; font-weight: bold; margin-bottom: 6px; text-align: center; }
-  .qlist { display: flex; flex-direction: column; gap: 5px; max-height: 180px; overflow-y: auto; }
+  .qlist { display: flex; flex-direction: column; gap: 5px; max-height: 210px; overflow-y: auto; }
   .qitem {
     display: flex; align-items: center; gap: 6px; background: rgba(30,41,59,.9);
     padding: 4px 6px; border-radius: 8px; border: 2px solid transparent; font-size: 12px; font-weight: bold;
   }
   .qitem.me { border-color: #ef4444; background: rgba(239,68,68,.22); }
+  .qitem.t-red { border-color: #ef4444; background: rgba(239,68,68,.24); color: #fecaca; }
+  .qitem.t-blue { border-color: #3b82f6; background: rgba(59,130,246,.24); color: #bfdbfe; }
+  .qitem.t-yellow { border-color: #eab308; background: rgba(234,179,8,.24); color: #fef08a; }
+  .qitem.is-boss { border-color: #ef4444; background: linear-gradient(90deg, rgba(220,38,38,.4), rgba(15,23,42,.9)); color: #fde047; }
   .qavatar { width: 22px; height: 22px; border-radius: 6px; object-fit: contain; background: #0f172a; }
 
   /* 모바일 컨트롤 */
@@ -178,6 +274,22 @@
     box-shadow: 0 0 18px rgba(244,63,94,.85);
   }
 
+  /* 보스 전용 스킬 버튼 바 */
+  #bossSkillBar {
+    display: none; position: fixed; bottom: 24px; right: 20px;
+    gap: 8px; z-index: 31; align-items: center;
+  }
+  .bskill {
+    width: 72px; height: 72px; border-radius: 16px; border: 2px solid #f43f5e;
+    background: linear-gradient(135deg,#9f1239,#e11d48); color: #fff;
+    font-size: 11px; font-weight: 900; display: flex; flex-direction: column;
+    justify-content: center; align-items: center; gap: 2px; cursor: pointer;
+    box-shadow: 0 0 14px rgba(244,63,94,.55);
+  }
+  .bskill.rage { border-color: #facc15; background: linear-gradient(135deg,#b45309,#eab308); color: #0f172a; }
+  .bskill.cool { background: rgba(15,23,42,.82); border-color: #475569; color: #94a3b8; box-shadow: none; }
+  .bskill-icon { font-size: 20px; }
+
   /* 관전자 이모티콘 리액션 바 */
   #emoteBar {
     display: none; position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
@@ -207,9 +319,7 @@
     flex: 1; min-width: 140px; background: linear-gradient(180deg,#1e293b,#0f172a);
     border: 2px solid #38bdf8; border-radius: 14px; padding: 14px 10px;
     cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px;
-    transition: transform .1s, border-color .1s;
   }
-  .aug-card:hover, .aug-card:active { transform: scale(0.96); border-color: #facc15; }
   .aug-icon { font-size: 32px; }
   .aug-name { font-size: 14px; font-weight: 900; color: #facc15; }
   .aug-desc { font-size: 11px; color: #cbd5e1; line-height: 1.35; }
@@ -232,7 +342,7 @@
       <button class="btn2" onclick="toggleFS()">🖥️ 전체화면 전환</button>
     </div>
   </div>
-  <p class="guide">PC: WASD/방향키 이동 · Space 공격 · Shift 대쉬 | 모바일: 조이스틱 & 버튼 터치</p>
+  <p class="guide">PC: WASD/방향키 이동 · Space 공격 · Shift 대쉬(보스: 1~4 스킬) | 모바일: 터치 버튼</p>
 </div>
 
 <!-- 입장 모달 -->
@@ -258,15 +368,54 @@
   </div>
 </div>
 
-<!-- 대기실 (최대 9명: 방장 + 시청자 8명) -->
+<!-- 대기실 (좌: 모드별 설정 / 중: 참가자 / 우: 모드선택) -->
 <div id="lobbyModal">
-  <div class="lobby-card">
-    <h2 style="font-size:21px;color:#38bdf8">🏟️ 대기실</h2>
-    <div class="lobby-count" id="lobbyCount">참가자 1 / 9명</div>
-    <div class="lobby-list" id="lobbyList"></div>
-    <button id="lobbyStartBtn" class="btn1" style="width:100%;padding:12px;display:none" onclick="hostStartMatch()">🚀 게임 시작하기</button>
-    <p id="lobbyWaitTxt" style="font-size:12px;color:#cbd5e1;margin-top:6px">방장이 게임을 시작할 때까지 대기 중...</p>
-    <button class="mbtn" style="margin-top:10px;width:100%" onclick="leaveGame()">나가기</button>
+  <div class="lobby-wrap">
+    <!-- 좌측: 보스 레이드 전용 설정 (양래 전용) -->
+    <div class="boss-panel" id="bossPanel">
+      <h3>🦖 양래 전용 설정</h3>
+      <div class="bp-row">
+        <label>보스 HP (최소 10 이상)</label>
+        <input type="number" id="bossHpIn" class="bp-in" value="20" min="10" max="999" onchange="updateBossConfig()">
+      </div>
+      <div class="bp-fixed">
+        🐢 보스 이동속도: 느림<br>
+        <span style="font-size:11px;color:#fda4af">(기존 속도의 70% 고정)</span>
+      </div>
+      <button class="mode-btn" style="padding:9px;font-size:13px;background:#7c3aed;border-color:#c4b5fd;color:#fff" onclick="pickRandomBoss()">🎲 보스 랜덤 지정</button>
+      <div style="font-size:11px;color:#94a3b8;line-height:1.4">
+        ※ 목록의 <b style="color:#facc15">[보스 지정]</b> 버튼으로 보스를 고르세요.
+      </div>
+    </div>
+
+    <!-- 좌측: 팀전 전용 설정 (양래 전용) -->
+    <div class="team-panel" id="teamPanel">
+      <h3>🤝 팀전 설정</h3>
+      <button class="tsize-btn" id="tsize2" onclick="setTeamSize(2)">2인 1팀</button>
+      <button class="tsize-btn" id="tsize3" onclick="setTeamSize(3)">3인 1팀</button>
+      <button class="tsize-btn" id="tsize4" onclick="setTeamSize(4)">4인 1팀</button>
+      <div style="font-size:11px;color:#94a3b8;line-height:1.4;margin-top:4px">
+        ※ 참가자 옆 <b style="color:#f87171">빨</b>/<b style="color:#60a5fa">파</b>/<b style="color:#facc15">노</b> 버튼으로 팀을 지정하세요.
+      </div>
+    </div>
+
+    <!-- 중앙: 참가자 리스트 -->
+    <div class="lobby-card">
+      <h2 style="font-size:21px;color:#38bdf8">🏟️ 대기실</h2>
+      <div class="lobby-count" id="lobbyCount">참가자 1 / 9명</div>
+      <div class="lobby-list" id="lobbyList"></div>
+      <button id="lobbyStartBtn" class="btn1" style="width:100%;padding:12px;display:none" onclick="hostStartMatch()">🚀 게임 시작하기</button>
+      <p id="lobbyWaitTxt" style="font-size:12px;color:#cbd5e1;margin-top:6px">방장이 게임을 시작할 때까지 대기 중...</p>
+      <button class="mbtn" style="margin-top:10px;width:100%" onclick="leaveGame()">방 나가기</button>
+    </div>
+
+    <!-- 우측: 모드 선택 버튼 3개 -->
+    <div class="mode-panel">
+      <h3>🎮 모드 선택</h3>
+      <button class="mode-btn" id="modeNormal" onclick="setRoomMode('normal')">⚔️ 일반 모드</button>
+      <button class="mode-btn" id="modeBoss" onclick="setRoomMode('boss')">🦖 보스 레이드</button>
+      <button class="mode-btn" id="modeTeam" onclick="setRoomMode('team')">🤝 팀전</button>
+    </div>
   </div>
 </div>
 
@@ -274,8 +423,9 @@
 <div id="resultModal">
   <div class="mcard">
     <h2 id="resTitle" style="font-size:24px;margin-bottom:8px;color:#facc15">게임 종료</h2>
-    <p id="resDesc" style="font-size:14px;color:#cbd5e1;margin-bottom:16px"></p>
-    <button class="btn1" style="width:100%;padding:12px" onclick="leaveGame()">로비로 돌아가기</button>
+    <p id="resDesc" style="font-size:14px;color:#cbd5e1;margin-bottom:10px;white-space:pre-line"></p>
+    <div id="dmgBoard"></div>
+    <button class="btn1" id="resBackBtn" style="width:100%;padding:12px" onclick="returnToLobby()">대기실로 돌아가기</button>
   </div>
 </div>
 
@@ -293,6 +443,15 @@
   <canvas id="cv"></canvas>
   <div id="hitFlash"></div>
 
+  <!-- 보스 레이드 상단 중앙 HP 바 -->
+  <div id="bossHpBar">
+    <div class="bhp-top">
+      <span id="bossHpName">🦖 보스</span>
+      <span id="bossHpText">20 / 20</span>
+    </div>
+    <div class="bhp-track"><div class="bhp-fill" id="bossHpFill"></div></div>
+  </div>
+
   <div class="hud-left">
     <div class="pbadge" id="netBadge">🟢 연결중... (--ms)</div>
     <div class="pbadge" id="scoreBadge" style="border-color:#facc15">🏆 처치: 0 / 3</div>
@@ -306,15 +465,23 @@
       <button class="mbtn" onclick="leaveGame()">나가기</button>
     </div>
     <div class="qbox">
-      <div class="qtitle">대기열 (QUEUE)</div>
+      <div class="qtitle" id="qTitle">대기열 (QUEUE)</div>
       <div class="qlist" id="qList"></div>
     </div>
   </div>
 
-  <!-- 컨트롤러 -->
+  <!-- 일반 컨트롤러 -->
   <div id="joy"><div id="knob"></div></div>
   <div id="dashBtn">💨<span style="font-size:10px" id="dashCd">대쉬</span></div>
   <div id="atkBtn"><span id="atkIcon">⚔️</span><span style="font-size:10px" id="atkTxt">무기없음</span></div>
+
+  <!-- 보스 전용 스킬 버튼 바 -->
+  <div id="bossSkillBar">
+    <div class="bskill" id="bsShock" onclick="useBossSkill('shockwave')"><span class="bskill-icon">🌊</span><span>충격파</span><span id="cdShock">준비</span></div>
+    <div class="bskill" id="bsCharge" onclick="useBossSkill('charge')"><span class="bskill-icon">🐂</span><span>돌진</span><span id="cdCharge">준비</span></div>
+    <div class="bskill" id="bsDash" onclick="useBossSkill('bossDash')"><span class="bskill-icon">💨</span><span>대쉬</span><span id="cdBossDash">준비</span></div>
+    <div class="bskill rage" id="bsRage" onclick="useBossSkill('rage')"><span class="bskill-icon">🔥</span><span>분노</span><span id="cdRage">준비</span></div>
+  </div>
 
   <!-- 관전자 전용 이모티콘 리액션 바 -->
   <div id="emoteBar">
@@ -334,24 +501,31 @@ const ARENA_W = 1000, ARENA_H = 600;
 const ROUND_TIME = 30;
 const SHRINK_START = 15;
 const MAX_SHRINK_RATIO = 0.58;
+const TEAM_SHRINK_START = 60;
+const TEAM_MAX_SHRINK_RATIO = 0.45; // 일반 최종 크기의 약 1.3배 확보
 const HOST_SPAWN_X = 110, HOST_SPAWN_Y = 300;
 const CHAL_SPAWN_X = 890, CHAL_SPAWN_Y = 300;
-const PLAYER_R = 26;
-const HOST_CHAR_SIZE = 96;
-const CHAL_CHAR_SIZE = 64;
+const PLAYER_R = 28;
+const HOST_CHAR_SIZE = 125; // 기존 96 * 1.3
+const CHAL_CHAR_SIZE = 83;  // 기존 64 * 1.3
 const WEAPON_PICKUP_R = Math.round((PLAYER_R + 24) * 1.5);
 const SPEED = 290;
-const DASH_SPEED = 780, DASH_DUR = 0.16, DASH_CD = 1.6;
+const DASH_SPEED = 780, DASH_DUR = 0.16, DASH_CD = 1.6, BOSS_MODE_USER_DASH_CD = 1.2;
 const WEAPON_WARN_TIME = 1.8;
 const WEAPON_SPAWN_TIME = 2.8;
+const BOSS_WEAPON_INTERVAL = 2.0;
 const WEAPON_HOLD_TIME = 4.0;
 const ATK_WINDUP = 0.3;
 const ATK_RECOVER = 0.1;
-const ATK_RANGE = 135;
+const ATK_RANGE = 145;
 const INVUL_JOIN = 1.0;
 const INVUL_HIT = 0.5;
 const HEARTBEAT_MS = 1000;
 const GHOST_TIMEOUT_MS = 4500;
+const BOSS_SKILL_WARN_MS = 1800; // 1.8초 예고
+
+const TEAM_COLORS = { red: "#ef4444", blue: "#3b82f6", yellow: "#eab308" };
+const TEAM_NAMES = { red: "빨강팀", blue: "파랑팀", yellow: "노랑팀" };
 
 const AUG_POOL = [
   { id: "heal3", icon: "💖", name: "체력 즉시 3회복", desc: "양래의 체력을 3 회복합니다. (최대 5칸)" },
@@ -362,7 +536,7 @@ const AUG_POOL = [
   { id: "imcha", icon: "⚠️", name: "너 임차", desc: "다음 입장하는 도전자에게 시작 즉시 1데미지 적립" }
 ];
 
-// ================= 효과음 엔진 (Web Audio API) =================
+// ================= 효과음 엔진 =================
 let audioCtx = null;
 function initAudio() {
   try {
@@ -394,13 +568,16 @@ const sfx = {
   swing: () => playTone(320, 110, 0.12, "sawtooth", 0.13),
   hit: () => playTone(160, 45, 0.2, "square", 0.2),
   warn: () => playTone(740, 620, 0.14, "sine", 0.12),
-  kill: () => { playTone(300, 600, 0.12, "square", 0.16); setTimeout(() => playTone(600, 920, 0.2, "triangle", 0.18), 110); }
+  kill: () => { playTone(300, 600, 0.12, "square", 0.16); setTimeout(() => playTone(600, 920, 0.2, "triangle", 0.18), 110); },
+  rage: () => { playTone(220, 440, 0.25, "sawtooth", 0.2); setTimeout(() => playTone(440, 660, 0.25, "sawtooth", 0.18), 150); }
 };
 
 // ================= 에셋 로딩 =================
 const imgs = {};
 const assetList = {
   bg: "arena_bg.png",
+  bgTeam: "Teammap.png",
+  bgBoss: "Bossraidmap.png",
   yangrae: "yangrae.png",
   tannong: "tannong.png",
   chotnong: "chotnong.png",
@@ -439,6 +616,7 @@ let lastSentX = -1, lastSentY = -1, lastSentAngle = -99;
 let wasChallenger = false;
 
 let localRoundLeft = ROUND_TIME;
+let localMatchElapsed = 0;
 let lastRoundStart = 0;
 
 let lastEmoteTs = 0;
@@ -450,6 +628,10 @@ const interp = {
   host: { x: HOST_SPAWN_X, y: HOST_SPAWN_Y, tx: HOST_SPAWN_X, ty: HOST_SPAWN_Y },
   challenger: { x: CHAL_SPAWN_X, y: CHAL_SPAWN_Y, tx: CHAL_SPAWN_X, ty: CHAL_SPAWN_Y }
 };
+
+// 보스 전용 스킬 쿨타임 (초)
+const bossCd = { shockwave: 0, charge: 0, bossDash: 0, rage: 0 };
+let bossRageLeft = 0;
 
 let shakeMag = 0;
 let floatTexts = [];
@@ -471,32 +653,49 @@ function resize() { cv.width = window.innerWidth; cv.height = window.innerHeight
 window.addEventListener("resize", resize);
 resize();
 
-// ================= 라운드 시간 & 축소 맵 계산 =================
-function getTimeLeft() {
-  if (!room || !room.challenger) return ROUND_TIME;
-  return Math.max(0, localRoundLeft);
+// ================= 모드별 유틸 =================
+function isBossPlayer(pid) {
+  return room && room.mode === "boss" && room.bossId === pid;
+}
+function amIBoss() {
+  return isBossPlayer(myId);
+}
+function getCurMode() {
+  return (room && room.mode) || "normal";
 }
 
-function getZone(timeLeft) {
+function getTimeLeft() {
+  if (!room) return ROUND_TIME;
+  if (getCurMode() === "normal") {
+    return room.challenger ? Math.max(0, localRoundLeft) : ROUND_TIME;
+  }
+  return Math.max(0, Math.floor(localMatchElapsed));
+}
+
+function getZone() {
+  const mode = getCurMode();
   let shrink = 0;
-  if (timeLeft <= SHRINK_START) {
-    const progress = (SHRINK_START - timeLeft) / SHRINK_START;
-    shrink = Math.max(0, Math.min(1, progress)) * MAX_SHRINK_RATIO;
+  if (mode === "normal") {
+    const tLeft = getTimeLeft();
+    if (tLeft <= SHRINK_START) {
+      shrink = Math.max(0, Math.min(1, (SHRINK_START - tLeft) / SHRINK_START)) * MAX_SHRINK_RATIO;
+    }
+  } else if (mode === "team") {
+    if (localMatchElapsed > TEAM_SHRINK_START) {
+      shrink = Math.max(0, Math.min(1, (localMatchElapsed - TEAM_SHRINK_START) / 30)) * TEAM_MAX_SHRINK_RATIO;
+    }
   }
   const padX = (ARENA_W / 2) * shrink;
   const padY = (ARENA_H / 2) * shrink;
   return {
-    left: padX,
-    right: ARENA_W - padX,
-    top: padY,
-    bottom: ARENA_H - padY,
-    width: ARENA_W - padX * 2,
-    height: ARENA_H - padY * 2,
+    left: padX, right: ARENA_W - padX,
+    top: padY, bottom: ARENA_H - padY,
+    width: ARENA_W - padX * 2, height: ARENA_H - padY * 2,
     shrinking: shrink > 0.001
   };
 }
 
-// ================= 관전자 이모티콘 전송 (쿨타임 2초) =================
+// ================= 관전자 이모티콘 (쿨타임 2초) =================
 function sendEmote(emoji) {
   initAudio();
   const now = Date.now();
@@ -521,15 +720,11 @@ async function toggleFS() {
     try {
       const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
       if (req) await req.call(document.documentElement);
-      if (screen.orientation && screen.orientation.lock) {
-        await screen.orientation.lock("landscape").catch(() => {});
-      }
+      if (screen.orientation && screen.orientation.lock) await screen.orientation.lock("landscape").catch(() => {});
     } catch (_) {}
   } else {
     try {
-      if (screen.orientation && screen.orientation.unlock) {
-        screen.orientation.unlock();
-      }
+      if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
       const exit = document.exitFullscreen || document.webkitExitFullscreen;
       if (exit) await exit.call(document);
     } catch (_) {}
@@ -549,7 +744,6 @@ function triggerHitFlash() {
   });
 }
 
-// ================= Firebase REST API 헬퍼 =================
 async function fb(path, method = "GET", body = null) {
   const opt = { method, headers: { "Content-Type": "application/json" } };
   if (body !== null) opt.body = JSON.stringify(body);
@@ -558,10 +752,67 @@ async function fb(path, method = "GET", body = null) {
   return await res.json();
 }
 
-// ================= 대기실(로비 방 화면) UI =================
+// ================= 대기실 모드 / 보스 / 팀 설정 =================
+async function setRoomMode(mode) {
+  if (role !== "host" || !room) return;
+  await fb("room", "PATCH", {
+    mode,
+    bossHp: Math.max(10, parseInt(document.getElementById("bossHpIn")?.value) || 20),
+    bossId: room.bossId || room.host?.id || myId,
+    teamSize: room.teamSize || 2
+  });
+}
+
+async function updateBossConfig() {
+  if (role !== "host" || !room) return;
+  const hpEl = document.getElementById("bossHpIn");
+  let hp = parseInt(hpEl.value) || 20;
+  if (hp < 10) hp = 10;
+  hpEl.value = hp;
+  await fb("room/bossHp", "PUT", hp);
+}
+
+async function setBossPlayer(pid) {
+  if (role !== "host" || !room || room.mode !== "boss") return;
+  await fb("room/bossId", "PUT", pid);
+}
+
+async function pickRandomBoss() {
+  if (role !== "host" || !room || room.mode !== "boss") return;
+  const pool = [];
+  if (room.host && room.host.id) pool.push(room.host);
+  Object.values(queue).forEach(q => { if (q && q.id && q.nick) pool.push(q); });
+  if (pool.length === 0) return;
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+  await fb("room/bossId", "PUT", picked.id);
+  addFloat(500, 120, `🎲 보스: ${picked.nick || "익명"}!`, "#facc15");
+}
+
+async function setTeamSize(size) {
+  if (role !== "host" || !room) return;
+  await fb("room/teamSize", "PUT", size);
+}
+
+async function setPlayerTeam(pid, color) {
+  if (role !== "host" || !room || room.mode !== "team") return;
+  await fb(`room/teams/${pid}`, "PUT", color);
+}
+
+function renderTeamBtns(pid, curMode, teams) {
+  if (role !== "host" || curMode !== "team") return "";
+  const cur = (teams && teams[pid]) || "";
+  return `
+    <div class="team-picks">
+      <button class="t-dot red ${cur === 'red' ? 'selected' : ''}" title="빨강팀" onclick="setPlayerTeam('${pid}','red')"></button>
+      <button class="t-dot blue ${cur === 'blue' ? 'selected' : ''}" title="파랑팀" onclick="setPlayerTeam('${pid}','blue')"></button>
+      <button class="t-dot yellow ${cur === 'yellow' ? 'selected' : ''}" title="노랑팀" onclick="setPlayerTeam('${pid}','yellow')"></button>
+    </div>`;
+}
+
 function openLobbyUI() {
   closeM();
   document.getElementById("titleScreen").style.display = "none";
+  document.getElementById("resultModal").style.display = "none";
   document.getElementById("lobbyModal").style.display = "flex";
   document.getElementById("lobbyStartBtn").style.display = role === "host" ? "block" : "none";
   document.getElementById("lobbyWaitTxt").style.display = role === "host" ? "none" : "block";
@@ -569,6 +820,26 @@ function openLobbyUI() {
 
 function updateLobbyUI() {
   if (!room) return;
+  const curMode = room.mode || "normal";
+  document.getElementById("modeNormal").classList.toggle("active", curMode === "normal");
+  document.getElementById("modeBoss").classList.toggle("active", curMode === "boss");
+  document.getElementById("modeTeam").classList.toggle("active", curMode === "team");
+  ["modeNormal", "modeBoss", "modeTeam"].forEach(id => {
+    document.getElementById(id).disabled = (role !== "host");
+  });
+
+  document.getElementById("bossPanel").style.display = (role === "host" && curMode === "boss") ? "flex" : "none";
+  document.getElementById("teamPanel").style.display = (role === "host" && curMode === "team") ? "flex" : "none";
+
+  if (room.bossHp && document.activeElement.id !== "bossHpIn") {
+    document.getElementById("bossHpIn").value = room.bossHp;
+  }
+  const tSize = room.teamSize || 2;
+  document.getElementById("tsize2").classList.toggle("active", tSize === 2);
+  document.getElementById("tsize3").classList.toggle("active", tSize === 3);
+  document.getElementById("tsize4").classList.toggle("active", tSize === 4);
+
+  const teams = room.teams || {};
   const list = document.getElementById("lobbyList");
   const sorted = Object.values(queue)
     .filter(q => q && q.id && q.nick)
@@ -580,23 +851,37 @@ function updateLobbyUI() {
 
   let html = "";
   if (room.host) {
+    const hTeam = teams[room.host.id] ? `team-${teams[room.host.id]}` : "";
+    const hBoss = (curMode === "boss" && room.bossId === room.host.id);
+    const hBossBtn = (role === "host" && curMode === "boss")
+      ? `<button class="boss-pick-btn ${hBoss ? 'selected' : ''}" onclick="setBossPlayer('${room.host.id}')">${hBoss ? '보스됨' : '보스 지정'}</button>`
+      : "";
     html += `
-      <div class="lobby-item host">
+      <div class="lobby-item host ${hTeam} ${hBoss ? 'boss-target' : ''}">
         <img class="lobby-avatar" src="yangrae.png" alt="양래" onerror="this.style.display='none'">
         <span class="lobby-nick">👑 ${room.host.nick || "양래"}</span>
-        <span class="lobby-role" style="color:#facc15">방장</span>
+        <span class="lobby-role" style="color:#facc15">${hBoss ? '🦖보스' : '방장'}</span>
+        ${renderTeamBtns(room.host.id, curMode, teams)}
+        ${hBossBtn}
       </div>`;
   }
   sorted.forEach((q, idx) => {
     const safeNick = (q.nick || "익명").replace(/'/g, "");
+    const qTeam = teams[q.id] ? `team-${teams[q.id]}` : "";
+    const isBoss = (curMode === "boss" && room.bossId === q.id);
+    const bossBtnHtml = (role === "host" && curMode === "boss")
+      ? `<button class="boss-pick-btn ${isBoss ? 'selected' : ''}" onclick="setBossPlayer('${q.id}')">${isBoss ? '보스됨' : '보스 지정'}</button>`
+      : "";
     const kickHtml = role === "host"
       ? `<button class="kick-btn" onclick="kickPlayer('${q.id}', '${safeNick}')">추방</button>`
       : "";
     html += `
-      <div class="lobby-item">
+      <div class="lobby-item ${qTeam} ${isBoss ? 'boss-target' : ''}">
         <img class="lobby-avatar" src="${q.char || 'tannong'}.png" alt="${q.char || 'tannong'}" onerror="this.style.display='none'">
         <span class="lobby-nick">${q.nick || "익명"}</span>
-        <span class="lobby-role">#${idx + 1}</span>
+        <span class="lobby-role">${isBoss ? '🦖보스' : '#' + (idx + 1)}</span>
+        ${renderTeamBtns(q.id, curMode, teams)}
+        ${bossBtnHtml}
         ${kickHtml}
       </div>`;
   });
@@ -614,12 +899,71 @@ async function kickPlayer(pid, pnick) {
   } catch (_) {}
 }
 
+// ================= 게임 시작 & 대기실 복귀 =================
 async function hostStartMatch() {
   initAudio();
   if (role !== "host" || !room) return;
   const now = Date.now();
-  await fb("room", "PATCH", { status: "playing", roundStart: now });
+  const mode = room.mode || "normal";
+  const bHp = Math.max(10, parseInt(room.bossHp) || 20);
+  const teams = room.teams || {};
+  const players = {};
+
+  // 참가자 전원 스폰 생성 (보스 레이드 & 팀전용)
+  const all = [];
+  if (room.host) all.push({ id: room.host.id, nick: room.host.nick, char: "yangrae", isHost: true });
+  Object.values(queue).filter(q => q && q.id && q.nick).forEach(q => all.push({ id: q.id, nick: q.nick, char: q.char || "tannong", isHost: false }));
+
+  all.forEach((p, idx) => {
+    const isBoss = (mode === "boss" && room.bossId === p.id);
+    const angle = (Math.PI * 2 * idx) / Math.max(1, all.length);
+    players[p.id] = {
+      id: p.id, nick: p.nick, char: p.char,
+      team: teams[p.id] || (idx % 2 === 0 ? "red" : "blue"),
+      x: isBoss ? 500 : Math.round(500 + Math.cos(angle) * 280),
+      y: isBoss ? 300 : Math.round(300 + Math.sin(angle) * 180),
+      angle: 0,
+      hp: isBoss ? bHp : 3,
+      maxHp: isBoss ? bHp : 3,
+      alive: true,
+      invul: now + 1000
+    };
+  });
+
+  bossCd.shockwave = bossCd.charge = bossCd.bossDash = bossCd.rage = 0;
+  bossRageLeft = 0;
+  localMatchElapsed = 0;
+  localWeaponTimer = 0;
+
+  await fb("room", "PATCH", {
+    status: "playing",
+    roundStart: now,
+    kills: 0,
+    paused: false,
+    augChoices: null,
+    winner: null,
+    winText: null,
+    bossDamage: null,
+    bossSkill: null,
+    players: (mode === "normal") ? null : players,
+    "host/hp": (mode === "boss" && room.bossId === room.host.id) ? bHp : 3,
+    "host/maxHp": (mode === "boss" && room.bossId === room.host.id) ? bHp : 5
+  });
   document.getElementById("lobbyModal").style.display = "none";
+}
+
+async function returnToLobby() {
+  initAudio();
+  document.getElementById("resultModal").style.display = "none";
+  if (role === "host" && room) {
+    await fb("room", "PATCH", {
+      status: "waiting", paused: false, augChoices: null,
+      challenger: null, bossSkill: null, bossDamage: null,
+      kills: 0, "weapon/state": "idle", "weapon/holder": null
+    });
+  }
+  openLobbyUI();
+  updateLobbyUI();
 }
 
 // ================= 입장 & 방 개설 =================
@@ -641,11 +985,17 @@ async function createHostRoom() {
 
   const initRoom = {
     status: "waiting",
+    mode: "normal",
+    bossHp: 20,
+    bossId: myId,
+    teamSize: 2,
+    teams: {},
     goal,
     kills: 0,
     paused: false,
     augChoices: null,
     winner: null,
+    winText: null,
     roundStart: now,
     kicked: null,
     augs: { shield: false, doubleDmg: false, missRate: 0, nextImcha: false },
@@ -682,9 +1032,7 @@ async function joinViewer(charKey) {
     }
     const qNow = (await fb("queue", "GET")) || {};
     const aliveCount = Object.values(qNow).filter(q => q && q.id && q.nick).length;
-    if (aliveCount >= MAX_PLAYERS - 1) {
-      return showErr(`방이 꽉 찼습니다. (최대 ${MAX_PLAYERS}명)`);
-    }
+    if (aliveCount >= MAX_PLAYERS - 1) return showErr(`방이 꽉 찼습니다. (최대 ${MAX_PLAYERS}명)`);
     const now = Date.now();
     const entry = { id: myId, nick: myNick || "익명", char: myChar, ping: now, joinedAt: now };
     queue = qNow;
@@ -735,9 +1083,7 @@ async function sendHeartbeatAndQueue() {
     }
     const qData = await fb("queue", "GET");
     queue = qData || {};
-    if (room && room.status === "waiting") {
-      updateLobbyUI();
-    }
+    if (room && room.status === "waiting") updateLobbyUI();
   } catch (_) {}
 }
 
@@ -781,13 +1127,10 @@ window.addEventListener("beforeunload", () => {
     fetch(`${DB_URL}/queue.json`, { method: "DELETE", keepalive: true });
   } else {
     fetch(`${DB_URL}/queue/${myId}.json`, { method: "DELETE", keepalive: true });
-    if (room && room.challenger && room.challenger.id === myId) {
-      fetch(`${DB_URL}/room/challenger.json`, { method: "DELETE", keepalive: true });
-    }
   }
 });
 
-// ================= 동기화 루프 (55ms) =================
+// ================= 동기화 루프 =================
 async function syncLoop() {
   if (!inGame) return;
   const t0 = performance.now();
@@ -797,20 +1140,17 @@ async function syncLoop() {
     updateNetBadge(lastPingMs);
 
     room = rData;
-
     if (!room) {
-      if (role === "viewer") showResult("방 종료", "방장(양래)이 방을 나갔습니다.");
+      if (role === "viewer") showResult("방 종료", "방장(양래)이 방을 나갔습니다.", true);
       return;
     }
 
-    // 추방 여부 확인 (시청자 본인)
     if (role === "viewer" && room.kicked && room.kicked[myId]) {
       fb(`room/kicked/${myId}`, "DELETE").catch(() => {});
-      showResult("추방됨", "방장(양래)에 의해 방에서 추방되었습니다.");
+      showResult("추방됨", "방장(양래)에 의해 방에서 추방되었습니다.", true);
       return;
     }
 
-    // 대기실 / 인게임 전환
     if (room.status === "waiting") {
       openLobbyUI();
       updateLobbyUI();
@@ -818,6 +1158,7 @@ async function syncLoop() {
       return;
     } else if (room.status === "playing") {
       document.getElementById("lobbyModal").style.display = "none";
+      document.getElementById("resultModal").style.display = "none";
     }
 
     if (room.emote && room.emote.ts > lastEmoteTs) {
@@ -831,63 +1172,56 @@ async function syncLoop() {
       });
     }
 
-    if (room.weapon && room.weapon.state === "spawned" && prevWeaponState !== "spawned") {
-      weaponSpawnAnim = 1.0;
-    }
+    if (room.weapon && room.weapon.state === "spawned" && prevWeaponState !== "spawned") weaponSpawnAnim = 1.0;
     prevWeaponState = room.weapon ? room.weapon.state : "idle";
 
-    if (room.host && typeof room.host.x === "number") {
-      interp.host.tx = room.host.x;
-      interp.host.ty = room.host.y;
-    }
-    if (room.challenger && typeof room.challenger.x === "number") {
-      interp.challenger.tx = room.challenger.x;
-      interp.challenger.ty = room.challenger.y;
-    }
+    if (room.host && typeof room.host.x === "number") { interp.host.tx = room.host.x; interp.host.ty = room.host.y; }
+    if (room.challenger && typeof room.challenger.x === "number") { interp.challenger.tx = room.challenger.x; interp.challenger.ty = room.challenger.y; }
 
     const now = Date.now();
+    const mode = getCurMode();
     const amIChallenger = (role === "viewer" && room.challenger && room.challenger.id === myId);
 
-    if (role === "viewer" && room.status === "playing") {
-      if (amIChallenger) {
-        if (!wasChallenger) {
-          localMe.x = CHAL_SPAWN_X; localMe.y = CHAL_SPAWN_Y; localMe.angle = Math.PI;
-          lastSentX = -1; lastSentY = -1; lastSentAngle = -99;
-        }
-        wasChallenger = true;
-      } else {
-        if (wasChallenger || !queue[myId] || !queue[myId].nick) {
+    if (mode === "normal") {
+      if (role === "viewer" && room.status === "playing") {
+        if (amIChallenger) {
+          if (!wasChallenger) {
+            localMe.x = CHAL_SPAWN_X; localMe.y = CHAL_SPAWN_Y; localMe.angle = Math.PI;
+            lastSentX = -1; lastSentY = -1; lastSentAngle = -99;
+          }
+          wasChallenger = true;
+        } else if (wasChallenger || !queue[myId] || !queue[myId].nick) {
           wasChallenger = false;
           const reEntry = { id: myId, nick: myNick || "익명", char: myChar || "tannong", ping: now, joinedAt: now };
           queue[myId] = reEntry;
           fb(`queue/${myId}`, "PUT", reEntry).catch(() => {});
         }
       }
-    }
-
-    if (role === "host") {
-      hostTick(now);
-    }
-
-    if (!room.paused && (role === "host" || amIChallenger)) {
-      const rx = Math.round(localMe.x);
-      const ry = Math.round(localMe.y);
-      const ra = Number(localMe.angle.toFixed(1));
+      if (role === "host") hostTick(now);
+      if (!room.paused && (role === "host" || amIChallenger)) {
+        const rx = Math.round(localMe.x), ry = Math.round(localMe.y), ra = Number(localMe.angle.toFixed(1));
+        if (rx !== lastSentX || ry !== lastSentY || ra !== lastSentAngle) {
+          lastSentX = rx; lastSentY = ry; lastSentAngle = ra;
+          fb(role === "host" ? "room/host" : "room/challenger", "PATCH", { x: rx, y: ry, angle: ra, ping: now }).catch(() => {});
+        }
+      }
+    } else if (room.players && room.players[myId] && room.players[myId].alive) {
+      const rx = Math.round(localMe.x), ry = Math.round(localMe.y), ra = Number(localMe.angle.toFixed(1));
       if (rx !== lastSentX || ry !== lastSentY || ra !== lastSentAngle) {
         lastSentX = rx; lastSentY = ry; lastSentAngle = ra;
-        const targetPath = role === "host" ? "room/host" : "room/challenger";
-        fb(targetPath, "PATCH", { x: rx, y: ry, angle: ra, ping: now }).catch(() => {});
+        fb(`room/players/${myId}`, "PATCH", { x: rx, y: ry, angle: ra }).catch(() => {});
       }
     }
 
     updateHUD(amIChallenger);
 
     if (room.status === "ended") {
-      showResult(room.winner === "host" ? "👑 양래 승리!" : "🎉 도전자 승리!", `최종 처치: ${room.kills || 0} / ${room.goal || 3}`);
+      const t = room.winner === "host" ? "👑 양래 승리!" : (room.winner === "boss" ? "🦖 보스 승리!" : "🎉 승리!");
+      const d = room.winText || `최종 처치: ${room.kills || 0} / ${room.goal || 3}`;
+      showResult(t, d, false);
       return;
     }
-
-  } catch (e) {
+  } catch (_) {
     updateNetBadge(-1);
   }
   if (inGame) syncTimer = setTimeout(syncLoop, 55);
@@ -906,9 +1240,7 @@ async function hostTick(now) {
     if (!q || !q.id || !q.nick || now - (q.ping || 0) > GHOST_TIMEOUT_MS) {
       fb(`queue/${qid}`, "DELETE").catch(() => {});
       delete queue[qid];
-    } else {
-      aliveQueue.push(q);
-    }
+    } else aliveQueue.push(q);
   }
   aliveQueue.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
 
@@ -917,45 +1249,23 @@ async function hostTick(now) {
     room.challenger = null;
   }
 
-  if (!room.challenger && aliveQueue.length === 0 && !room.paused && room.status === "playing") {
-    const freshQ = await fb("queue", "GET").catch(() => null);
-    if (freshQ) {
-      queue = freshQ;
-      for (const [qid, q] of Object.entries(queue)) {
-        if (q && q.id && q.nick && now - (q.ping || 0) <= GHOST_TIMEOUT_MS) aliveQueue.push(q);
-      }
-      aliveQueue.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
-    }
-  }
-
   if (!room.challenger && aliveQueue.length > 0 && !room.paused && room.status === "playing") {
     const next = aliveQueue[0];
     await fb(`queue/${next.id}`, "DELETE");
     delete queue[next.id];
-
     const startHp = (room.augs && room.augs.nextImcha) ? 2 : 3;
     if (room.augs && room.augs.nextImcha) {
       room.augs.nextImcha = false;
       fb("room/augs/nextImcha", "PUT", false).catch(() => {});
-      addFloat(CHAL_SPAWN_X, CHAL_SPAWN_Y - 40, "너 임차! -1 HP", "#f87171");
     }
-
-    localMe.x = HOST_SPAWN_X;
-    localMe.y = HOST_SPAWN_Y;
-    localMe.angle = 0;
-
+    localMe.x = HOST_SPAWN_X; localMe.y = HOST_SPAWN_Y; localMe.angle = 0;
     const newC = {
       id: next.id, nick: next.nick || "익명", char: next.char || "tannong",
       x: CHAL_SPAWN_X, y: CHAL_SPAWN_Y, angle: Math.PI, hp: startHp, maxHp: 3, invul: now + INVUL_JOIN * 1000, ping: now
     };
     room.roundStart = now;
     room.challenger = newC;
-    await fb("room", "PATCH", {
-      roundStart: now,
-      "host/x": HOST_SPAWN_X,
-      "host/y": HOST_SPAWN_Y,
-      challenger: newC
-    });
+    await fb("room", "PATCH", { roundStart: now, "host/x": HOST_SPAWN_X, "host/y": HOST_SPAWN_Y, challenger: newC });
     interp.challenger.x = interp.challenger.tx = CHAL_SPAWN_X;
     interp.challenger.y = interp.challenger.ty = CHAL_SPAWN_Y;
   }
@@ -970,7 +1280,7 @@ async function hostTick(now) {
   }
 }
 
-// ================= 증강 시스템 =================
+// ================= 증강 & 결과 모달 =================
 function openAugModal(choices) {
   const wrap = document.getElementById("augCards");
   wrap.innerHTML = "";
@@ -988,92 +1298,220 @@ async function selectAug(id) {
   initAudio();
   document.getElementById("augModal").style.display = "none";
   if (!room || role !== "host") return;
-
   const augs = room.augs || { shield: false, doubleDmg: false, missRate: 0, nextImcha: false };
   let newHp = room.host.hp || 3;
-
   if (id === "heal3") newHp = Math.min(5, newHp + 3);
   else if (id === "shield1") augs.shield = true;
   else if (id === "doubleDmg") augs.doubleDmg = true;
   else if (id === "doma") augs.missRate = Math.min(30, (augs.missRate || 0) + 10);
   else if (id === "imcha") augs.nextImcha = true;
-
-  await fb("room", "PATCH", {
-    paused: false,
-    augChoices: null,
-    augs,
-    "host/hp": newHp
-  });
+  await fb("room", "PATCH", { paused: false, augChoices: null, augs, "host/hp": newHp });
 }
 
-function showResult(title, desc) {
+function renderBossDamageBoard() {
+  const board = document.getElementById("dmgBoard");
+  if (!room || room.mode !== "boss" || !room.bossDamage) {
+    board.style.display = "none"; board.innerHTML = ""; return;
+  }
+  const rows = Object.values(room.bossDamage).filter(x => x && x.dmg > 0).sort((a, b) => b.dmg - a.dmg);
+  if (rows.length === 0) { board.style.display = "none"; return; }
+  const totalDmg = rows.reduce((s, r) => s + r.dmg, 0);
+  const medals = ["🥇", "🥈", "🥉"];
+  board.innerHTML = rows.map((r, i) => {
+    const pct = Math.round((r.dmg / totalDmg) * 100);
+    return `
+      <div class="dmg-row ${i === 0 ? 'top1' : ''}">
+        <span class="dmg-rank">${medals[i] || (i + 1) + '위'}</span>
+        <img class="dmg-avatar" src="${r.char || 'tannong'}.png" onerror="this.style.display='none'">
+        <span class="dmg-nick">${r.nick || "익명"}</span>
+        <span class="dmg-val">${r.dmg} 딜 (${pct}%)</span>
+      </div>`;
+  }).join("");
+  board.style.display = "flex";
+}
+
+function showResult(title, desc, kickedOut) {
   document.getElementById("lobbyModal").style.display = "none";
   document.getElementById("resTitle").textContent = title || "게임 종료";
   document.getElementById("resDesc").textContent = desc || "";
+  renderBossDamageBoard();
+  const btn = document.getElementById("resBackBtn");
+  btn.textContent = kickedOut ? "로비로 돌아가기" : "대기실로 돌아가기";
+  btn.onclick = kickedOut ? leaveGame : returnToLobby;
   document.getElementById("resultModal").style.display = "flex";
 }
 
 // ================= HUD 업데이트 =================
 function updateHUD(amIChallenger) {
   if (!room) return;
-  document.getElementById("scoreBadge").textContent = `🏆 처치: ${room.kills || 0} / ${room.goal || 3}`;
+  const mode = getCurMode();
+  const isBossMe = amIBoss();
+  const isActive = (mode === "normal") ? ((role === "host") || amIChallenger) : (room.players && room.players[myId]?.alive);
 
-  const isActive = (role === "host") || amIChallenger;
+  document.getElementById("scoreBadge").textContent =
+    mode === "normal" ? `🏆 처치: ${room.kills || 0} / ${room.goal || 3}` :
+    mode === "boss" ? `🦖 보스 레이드` : `🤝 팀전 (${room.teamSize || 2}인 1팀)`;
+
   document.getElementById("specBanner").style.display = isActive ? "none" : "block";
   document.getElementById("joy").style.display = isActive ? "block" : "none";
-  document.getElementById("dashBtn").style.display = isActive ? "flex" : "none";
-  document.getElementById("atkBtn").style.display = isActive ? "flex" : "none";
   document.getElementById("emoteBar").style.display = isActive ? "none" : "flex";
 
-  const tags = document.getElementById("augTags");
-  tags.innerHTML = "";
-  const a = room.augs || {};
-  if (a.shield) tags.innerHTML += `<span class="aug-tag">🛡️ 1회 방어</span>`;
-  if (a.doubleDmg) tags.innerHTML += `<span class="aug-tag">🔥 다음 공격 2배</span>`;
-  if (a.missRate > 0) tags.innerHTML += `<span class="aug-tag">🪓 도마 MISS ${a.missRate}%</span>`;
-  if (a.nextImcha) tags.innerHTML += `<span class="aug-tag">⚠️ 너 임차 대기</span>`;
+  if (isActive && isBossMe) {
+    document.getElementById("dashBtn").style.display = "none";
+    document.getElementById("atkBtn").style.display = "none";
+    document.getElementById("bossSkillBar").style.display = "flex";
+    const fmt = v => v > 0 ? `${Math.ceil(v)}s` : "준비";
+    document.getElementById("cdShock").textContent = fmt(bossCd.shockwave);
+    document.getElementById("cdCharge").textContent = fmt(bossCd.charge);
+    document.getElementById("cdBossDash").textContent = fmt(bossCd.bossDash);
+    document.getElementById("cdRage").textContent = bossRageLeft > 0 ? `발동 ${Math.ceil(bossRageLeft)}s` : fmt(bossCd.rage);
+    document.getElementById("bsShock").classList.toggle("cool", bossCd.shockwave > 0);
+    document.getElementById("bsCharge").classList.toggle("cool", bossCd.charge > 0);
+    document.getElementById("bsDash").classList.toggle("cool", bossCd.bossDash > 0);
+    document.getElementById("bsRage").classList.toggle("cool", bossCd.rage > 0 && bossRageLeft <= 0);
+  } else {
+    document.getElementById("bossSkillBar").style.display = "none";
+    document.getElementById("dashBtn").style.display = isActive ? "flex" : "none";
+    document.getElementById("atkBtn").style.display = isActive ? "flex" : "none";
+  }
 
+  // 상단 보스 HP 바
+  const bBar = document.getElementById("bossHpBar");
+  if (mode === "boss" && room.players && room.bossId && room.players[room.bossId]) {
+    const bp = room.players[room.bossId];
+    bBar.style.display = "block";
+    document.getElementById("bossHpName").textContent = `🦖 보스: ${bp.nick || "보스"}`;
+    document.getElementById("bossHpText").textContent = `${Math.max(0, bp.hp || 0)} / ${bp.maxHp || 20}`;
+    document.getElementById("bossHpFill").style.width = `${Math.max(0, Math.min(100, ((bp.hp || 0) / (bp.maxHp || 20)) * 100))}%`;
+  } else {
+    bBar.style.display = "none";
+  }
+
+  // 우측 상단 대기열 / 생존목록
+  const qTitle = document.getElementById("qTitle");
   const qList = document.getElementById("qList");
-  const sorted = Object.values(queue)
-    .filter(q => q && q.id && q.nick)
-    .sort((x, y) => (x.joinedAt || 0) - (y.joinedAt || 0));
-  qList.innerHTML = sorted.length === 0
-    ? `<div style="font-size:11px;color:#64748b;text-align:center">대기자 없음</div>`
-    : sorted.map(q => `
-      <div class="qitem ${q.id === myId ? 'me' : ''}">
-        <img class="qavatar" src="${q.char || 'tannong'}.png" onerror="this.style.display='none'">
-        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${q.nick || "익명"}</span>
-      </div>`).join("");
+  if (mode === "normal") {
+    qTitle.textContent = "대기열 (QUEUE)";
+    const sorted = Object.values(queue).filter(q => q && q.id && q.nick).sort((x, y) => (x.joinedAt || 0) - (y.joinedAt || 0));
+    qList.innerHTML = sorted.length === 0
+      ? `<div style="font-size:11px;color:#64748b;text-align:center">대기자 없음</div>`
+      : sorted.map(q => `<div class="qitem ${q.id === myId ? 'me' : ''}"><img class="qavatar" src="${q.char || 'tannong'}.png" onerror="this.style.display='none'"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${q.nick || "익명"}</span></div>`).join("");
+  } else {
+    qTitle.textContent = "생존목록 (ALIVE)";
+    const aliveList = Object.values(room.players || {}).filter(p => p && p.alive);
+    qList.innerHTML = aliveList.map(p => {
+      const cls = mode === "boss" ? (p.id === room.bossId ? "is-boss" : "") : `t-${p.team || 'red'}`;
+      return `<div class="qitem ${cls}"><img class="qavatar" src="${p.char || 'tannong'}.png" onerror="this.style.display='none'"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.id === room.bossId ? '🦖 ' : ''}${p.nick || "익명"}</span></div>`;
+    }).join("");
+  }
 
   const w = room.weapon || {};
   const myKey = role === "host" ? "host" : "challenger";
-  const hasWeapon = isActive && w.state === "held" && (w.holder === myKey || w.holder === myId);
+  const hasWeapon = isActive && !isBossMe && w.state === "held" && (w.holder === myKey || w.holder === myId);
   const atkBtn = document.getElementById("atkBtn");
-  const atkIcon = document.getElementById("atkIcon");
-  const atkTxt = document.getElementById("atkTxt");
   if (hasWeapon) {
     atkBtn.classList.add("ready");
-    atkIcon.textContent = weaponEmoji[w.type] || "⚔️";
-    atkTxt.textContent = `${Math.max(0, w.holdLeft || 0).toFixed(1)}s`;
+    document.getElementById("atkIcon").textContent = weaponEmoji[w.type] || "⚔️";
+    document.getElementById("atkTxt").textContent = `${Math.max(0, w.holdLeft || 0).toFixed(1)}s`;
   } else {
     atkBtn.classList.remove("ready");
-    atkIcon.textContent = "⚔️";
-    atkTxt.textContent = "무기없음";
+    document.getElementById("atkIcon").textContent = "⚔️";
+    document.getElementById("atkTxt").textContent = "무기없음";
   }
 
-  if (role === "host" && room.paused && room.augChoices) {
-    if (document.getElementById("augModal").style.display !== "flex") {
-      openAugModal(room.augChoices);
-    }
+  if (mode === "normal" && role === "host" && room.paused && room.augChoices) {
+    if (document.getElementById("augModal").style.display !== "flex") openAugModal(room.augChoices);
   } else {
     document.getElementById("augModal").style.display = "none";
   }
 }
 
-// ================= 입력 처리 (PC & 모바일) =================
+// ================= 보스 전용 스킬 4종 (1.8초 깜박임 예고) =================
+async function useBossSkill(type) {
+  initAudio();
+  if (!inGame || !room || !amIBoss() || room.status !== "playing") return;
+  if (type === "rage") {
+    if (bossCd.rage > 0 || bossRageLeft > 0) return;
+    bossRageLeft = 10;
+    bossCd.rage = 20; // 지속 10초 + 종료 후 10초
+    sfx.rage();
+    addFloat(localMe.x, localMe.y - 60, "🔥 분노! 이속 1.5배!", "#facc15");
+    return;
+  }
+  if (bossCd[type] > 0) return;
+  if (type === "shockwave") bossCd.shockwave = 100; // 1분 40초
+  else if (type === "charge") bossCd.charge = 50;
+  else if (type === "bossDash") bossCd.bossDash = 25;
+
+  const now = Date.now();
+  const skillData = {
+    type, x: Math.round(localMe.x), y: Math.round(localMe.y), angle: localMe.angle,
+    startTs: now, hitTs: now + BOSS_SKILL_WARN_MS
+  };
+  await fb("room/bossSkill", "PUT", skillData);
+  sfx.warn();
+
+  setTimeout(() => {
+    if (!inGame || !room || room.status !== "playing") return;
+    applyBossSkillDamage(skillData);
+  }, BOSS_SKILL_WARN_MS);
+}
+
+async function applyBossSkillDamage(sk) {
+  if (!room || !room.players) return;
+  sfx.hit();
+  shakeMag = 16;
+  const targets = Object.values(room.players).filter(p => p && p.alive && p.id !== room.bossId);
+  let aliveCount = 0;
+
+  for (const t of targets) {
+    const dx = t.x - sk.x, dy = t.y - sk.y;
+    const dist = Math.hypot(dx, dy);
+    let hit = false;
+    if (sk.type === "shockwave") {
+      const a = Math.atan2(dy, dx);
+      let diff = a - sk.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      if (dist <= 300 && Math.abs(diff) <= Math.PI / 3) hit = true; // 120도 부채꼴
+    } else if (sk.type === "charge") {
+      const cos = Math.cos(-sk.angle), sin = Math.sin(-sk.angle);
+      const lx = dx * cos - dy * sin, ly = dx * sin + dy * cos;
+      if (lx >= 0 && lx <= 380 && Math.abs(ly) <= PLAYER_R * 1.2 * 1.4) hit = true;
+    } else if (sk.type === "bossDash") {
+      const cos = Math.cos(-sk.angle), sin = Math.sin(-sk.angle);
+      const lx = dx * cos - dy * sin, ly = dx * sin + dy * cos;
+      if (lx >= 0 && lx <= 180 && Math.abs(ly) <= PLAYER_R * 1.4) hit = true;
+    }
+    if (hit) {
+      const newHp = Math.max(0, (t.hp || 1) - 1);
+      const alive = newHp > 0;
+      t.hp = newHp; t.alive = alive;
+      fb(`room/players/${t.id}`, "PATCH", { hp: newHp, alive }).catch(() => {});
+    }
+    if (t.alive) aliveCount++;
+  }
+  if (sk.type === "charge" || sk.type === "bossDash") {
+    const step = sk.type === "charge" ? 260 : 140;
+    localMe.x = Math.max(PLAYER_R, Math.min(ARENA_W - PLAYER_R, localMe.x + Math.cos(sk.angle) * step));
+    localMe.y = Math.max(PLAYER_R, Math.min(ARENA_H - PLAYER_R, localMe.y + Math.sin(sk.angle) * step));
+  }
+  if (aliveCount === 0 && targets.length > 0) {
+    await fb("room", "PATCH", { status: "ended", winner: "boss", winText: "보스가 모든 도전자를 처치했습니다!" });
+  }
+}
+
+// ================= 입력 처리 =================
 window.addEventListener("keydown", e => {
   initAudio();
   keys[e.code] = true;
+  if (amIBoss()) {
+    if (e.code === "Digit1") useBossSkill("shockwave");
+    if (e.code === "Digit2") useBossSkill("charge");
+    if (e.code === "Digit3") useBossSkill("bossDash");
+    if (e.code === "Digit4" || e.code === "ShiftLeft") useBossSkill("rage");
+    return;
+  }
   if (e.code === "Space") { e.preventDefault(); triggerAttack(); }
   if (e.code === "ShiftLeft" || e.code === "ShiftRight") triggerDash();
 });
@@ -1082,28 +1520,22 @@ window.addEventListener("keyup", e => { keys[e.code] = false; });
 const joyEl = document.getElementById("joy");
 const knobEl = document.getElementById("knob");
 joyEl.addEventListener("touchstart", e => {
-  e.preventDefault();
-  initAudio();
-  const t = e.changedTouches[0];
-  const rect = joyEl.getBoundingClientRect();
+  e.preventDefault(); initAudio();
+  const t = e.changedTouches[0], rect = joyEl.getBoundingClientRect();
   joy.active = true; joy.id = t.identifier;
-  joy.cx = rect.left + rect.width / 2;
-  joy.cy = rect.top + rect.height / 2;
+  joy.cx = rect.left + rect.width / 2; joy.cy = rect.top + rect.height / 2;
   moveJoy(t.clientX, t.clientY);
 }, { passive: false });
 joyEl.addEventListener("touchmove", e => {
   e.preventDefault();
-  for (const t of e.changedTouches) {
-    if (t.identifier === joy.id) moveJoy(t.clientX, t.clientY);
-  }
+  for (const t of e.changedTouches) if (t.identifier === joy.id) moveJoy(t.clientX, t.clientY);
 }, { passive: false });
 const endJoy = () => { joy.active = false; joy.id = null; joy.dx = 0; joy.dy = 0; knobEl.style.transform = `translate(0,0)`; };
 joyEl.addEventListener("touchend", endJoy);
 joyEl.addEventListener("touchcancel", endJoy);
 function moveJoy(cx, cy) {
   let dx = cx - joy.cx, dy = cy - joy.cy;
-  const dist = Math.hypot(dx, dy);
-  const max = 38;
+  const dist = Math.hypot(dx, dy), max = 38;
   if (dist > max) { dx = dx / dist * max; dy = dy / dist * max; }
   knobEl.style.transform = `translate(${dx}px, ${dy}px)`;
   joy.dx = dx / max; joy.dy = dy / max;
@@ -1116,7 +1548,7 @@ document.getElementById("atkBtn").addEventListener("click", () => { initAudio();
 
 function triggerDash() {
   initAudio();
-  if (!inGame || !room || room.status !== "playing" || room.paused) return;
+  if (!inGame || !room || room.status !== "playing" || room.paused || amIBoss()) return;
   if (localMe.dashCd > 0) return;
   let dx = joy.dx, dy = joy.dy;
   if (keys["KeyW"] || keys["ArrowUp"]) dy -= 1;
@@ -1128,16 +1560,15 @@ function triggerDash() {
   else { dx = Math.cos(localMe.angle); dy = Math.sin(localMe.angle); }
   localMe.dashDx = dx; localMe.dashDy = dy;
   localMe.dashT = DASH_DUR;
-  localMe.dashCd = DASH_CD;
+  localMe.dashCd = getCurMode() === "boss" ? BOSS_MODE_USER_DASH_CD : DASH_CD;
   sfx.dash();
 }
 
 function triggerAttack() {
   initAudio();
-  if (!inGame || !room || room.status !== "playing" || room.paused) return;
-  const myKey = role === "host" ? "host" : (room.challenger?.id === myId ? "challenger" : null);
-  if (!myKey) return;
+  if (!inGame || !room || room.status !== "playing" || room.paused || amIBoss()) return;
   const w = room.weapon || {};
+  const myKey = role === "host" ? "host" : "challenger";
   if (w.state !== "held" || (w.holder !== myKey && w.holder !== myId)) return;
   if (localAtkState !== "idle") return;
   localAtkState = "windup";
@@ -1145,132 +1576,132 @@ function triggerAttack() {
   atkTelegraph = { x: localMe.x, y: localMe.y, angle: localMe.angle };
 }
 
-// ================= 물리 & 전투 판정 =================
+// ================= 공격 판정 =================
 async function executeAttackHit() {
   if (!room || !room.weapon) return;
-
   slashEffects.push({ x: localMe.x, y: localMe.y, angle: localMe.angle, life: 0.22 });
   sfx.swing();
-
   localWeaponTimer = 0;
-  room.weapon.state = "idle";
-  room.weapon.holder = null;
-  room.weapon.holdLeft = 0;
+  room.weapon.state = "idle"; room.weapon.holder = null; room.weapon.holdLeft = 0;
   fb("room/weapon", "PATCH", { state: "idle", holder: null, timer: 0, holdLeft: 0 }).catch(() => {});
 
+  const mode = getCurMode();
+  if (mode === "boss" || mode === "team") {
+    const myP = room.players && room.players[myId];
+    if (!myP) return;
+    const targets = Object.values(room.players || {}).filter(p => p && p.alive && p.id !== myId);
+    for (const t of targets) {
+      if (mode === "team" && t.team === myP.team) continue;
+      if (mode === "boss" && t.id !== room.bossId) continue;
+      const dx = t.x - localMe.x, dy = t.y - localMe.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > ATK_RANGE + PLAYER_R * 0.9) continue;
+      let diff = Math.atan2(dy, dx) - localMe.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      if (Math.abs(diff) > 0.85) continue;
+
+      const newHp = Math.max(0, (t.hp || 1) - 1);
+      const alive = newHp > 0;
+      t.hp = newHp; t.alive = alive;
+      sfx.hit(); shakeMag = 12; triggerHitFlash();
+      await fb(`room/players/${t.id}`, "PATCH", { hp: newHp, alive });
+
+      if (mode === "boss" && t.id === room.bossId) {
+        if (!room.bossDamage) room.bossDamage = {};
+        const dRec = room.bossDamage[myId] || { nick: myNick, char: myChar, dmg: 0 };
+        dRec.dmg += 1;
+        room.bossDamage[myId] = dRec;
+        fb(`room/bossDamage/${myId}`, "PUT", dRec).catch(() => {});
+        if (!alive) {
+          sfx.kill();
+          await fb("room", "PATCH", { status: "ended", winner: "challenger", winText: "🎉 모든 도전자가 힘을 합쳐 보스를 처치했습니다!" });
+        }
+      } else if (mode === "team" && !alive) {
+        const aliveTeams = new Set(Object.values(room.players).filter(p => p && p.alive).map(p => p.team));
+        if (aliveTeams.size <= 1) {
+          const wt = [...aliveTeams][0] || myP.team;
+          const names = Object.values(room.players).filter(p => p && p.team === wt).map(p => p.nick).join(", ");
+          sfx.kill();
+          await fb("room", "PATCH", { status: "ended", winner: "team", winText: `🏆 ${TEAM_NAMES[wt] || wt} 승리!\n팀원: ${names}` });
+        }
+      }
+    }
+    return;
+  }
+
+  // 일반 모드 기존 판정
   if (!room.host || !room.challenger) return;
   const myKey = role === "host" ? "host" : "challenger";
   const targetKey = myKey === "host" ? "challenger" : "host";
   const target = room[targetKey];
-  if (!target) return;
-
   const dx = target.x - localMe.x, dy = target.y - localMe.y;
-  const dist = Math.hypot(dx, dy);
-
-  if (dist > ATK_RANGE + PLAYER_R * 0.8) {
-    addFloat(localMe.x, localMe.y - 40, "허공! 무기 소모", "#94a3b8");
-    return;
-  }
-
-  const angleToTarget = Math.atan2(dy, dx);
-  let angleDiff = angleToTarget - localMe.angle;
+  if (Math.hypot(dx, dy) > ATK_RANGE + PLAYER_R * 0.8) { addFloat(localMe.x, localMe.y - 40, "허공!", "#94a3b8"); return; }
+  let angleDiff = Math.atan2(dy, dx) - localMe.angle;
   while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
   while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
-  if (Math.abs(angleDiff) > 0.78) {
-    addFloat(localMe.x, localMe.y - 40, "빗나감! 무기 소모", "#94a3b8");
-    return;
-  }
+  if (Math.abs(angleDiff) > 0.78) { addFloat(localMe.x, localMe.y - 40, "빗나감!", "#94a3b8"); return; }
 
   const now = Date.now();
-  if (target.invul && now < target.invul) {
-    addFloat(target.x, target.y - 35, "무적!", "#38bdf8");
-    return;
+  if (target.invul && now < target.invul) return;
+  if (myKey === "host" && room.augs?.missRate > 0 && Math.random() * 100 < room.augs.missRate) {
+    addFloat(target.x, target.y - 40, "MISS! (도마)", "#fbbf24"); return;
   }
-
-  if (myKey === "host" && room.augs && room.augs.missRate > 0) {
-    if (Math.random() * 100 < room.augs.missRate) {
-      addFloat(target.x, target.y - 40, "MISS! (도마)", "#fbbf24");
-      return;
-    }
+  if (targetKey === "host" && room.augs?.shield) {
+    room.augs.shield = false; fb("room/augs/shield", "PUT", false).catch(() => {});
+    addFloat(target.x, target.y - 40, "방어 성공!", "#38bdf8"); return;
   }
-
-  if (targetKey === "host" && room.augs && room.augs.shield) {
-    room.augs.shield = false;
-    fb("room/augs/shield", "PUT", false).catch(() => {});
-    addFloat(target.x, target.y - 40, "방어 성공!", "#38bdf8");
-    shakeMag = 6;
-    return;
-  }
-
   let dmg = 1;
-  if (myKey === "host" && room.augs && room.augs.doubleDmg) {
-    dmg = 2;
-    room.augs.doubleDmg = false;
-    fb("room/augs/doubleDmg", "PUT", false).catch(() => {});
-  }
-
-  const zone = getZone(getTimeLeft());
+  if (myKey === "host" && room.augs?.doubleDmg) { dmg = 2; room.augs.doubleDmg = false; fb("room/augs/doubleDmg", "PUT", false).catch(() => {}); }
+  const zone = getZone();
   const newHp = Math.max(0, (target.hp || 1) - dmg);
   const angle = Math.atan2(dy, dx);
   const kx = Math.max(zone.left + PLAYER_R, Math.min(zone.right - PLAYER_R, target.x + Math.cos(angle) * 70));
   const ky = Math.max(zone.top + PLAYER_R, Math.min(zone.bottom - PLAYER_R, target.y + Math.sin(angle) * 70));
-
-  shakeMag = 14;
-  triggerHitFlash();
-  sfx.hit();
+  shakeMag = 14; triggerHitFlash(); sfx.hit();
   addFloat(target.x, target.y - 40, `-${dmg} HP`, "#ef4444");
 
   if (newHp <= 0) {
     sfx.kill();
     if (targetKey === "challenger") {
-      localMe.x = HOST_SPAWN_X;
-      localMe.y = HOST_SPAWN_Y;
-      localMe.angle = 0;
+      localMe.x = HOST_SPAWN_X; localMe.y = HOST_SPAWN_Y; localMe.angle = 0;
       const newKills = (room.kills || 0) + 1;
       const healHp = Math.min(5, (room.host.hp || 1) + 1);
       if (newKills >= (room.goal || 3)) {
-        await fb("room", "PATCH", {
-          kills: newKills, "host/hp": healHp,
-          "host/x": HOST_SPAWN_X, "host/y": HOST_SPAWN_Y,
-          challenger: null, roundStart: now, status: "ended", winner: "host", paused: false
-        });
+        await fb("room", "PATCH", { kills: newKills, "host/hp": healHp, challenger: null, status: "ended", winner: "host", paused: false });
       } else {
         const shuffled = [...AUG_POOL].sort(() => Math.random() - 0.5).slice(0, 3);
-        await fb("room", "PATCH", {
-          kills: newKills, "host/hp": healHp,
-          "host/x": HOST_SPAWN_X, "host/y": HOST_SPAWN_Y,
-          challenger: null, roundStart: now, paused: true, augChoices: shuffled
-        });
+        await fb("room", "PATCH", { kills: newKills, "host/hp": healHp, challenger: null, paused: true, augChoices: shuffled });
       }
     } else {
-      await fb("room", "PATCH", {
-        "host/hp": 0, status: "ended", winner: "challenger", paused: false
-      });
+      await fb("room", "PATCH", { "host/hp": 0, status: "ended", winner: "challenger", winText: "도전자가 양래를 처치했습니다!", paused: false });
     }
   } else {
-    await fb(`room/${targetKey}`, "PATCH", {
-      hp: newHp, x: Math.round(kx), y: Math.round(ky), invul: now + INVUL_HIT * 1000
-    });
+    await fb(`room/${targetKey}`, "PATCH", { hp: newHp, x: Math.round(kx), y: Math.round(ky), invul: now + INVUL_HIT * 1000 });
   }
 }
 
+// ================= 로컬 업데이트 =================
 function updateLocal(dt) {
   if (!room || room.status !== "playing" || room.paused) return;
+  const mode = getCurMode();
 
-  if (room.challenger) {
-    if (room.roundStart && room.roundStart !== lastRoundStart) {
-      lastRoundStart = room.roundStart;
-      localRoundLeft = ROUND_TIME;
-    }
-    localRoundLeft = Math.max(0, localRoundLeft - dt);
+  if (mode === "normal") {
+    if (room.challenger) {
+      if (room.roundStart && room.roundStart !== lastRoundStart) { lastRoundStart = room.roundStart; localRoundLeft = ROUND_TIME; }
+      localRoundLeft = Math.max(0, localRoundLeft - dt);
+    } else localRoundLeft = ROUND_TIME;
   } else {
-    localRoundLeft = ROUND_TIME;
+    localMatchElapsed += dt;
   }
 
+  Object.keys(bossCd).forEach(k => { if (bossCd[k] > 0) bossCd[k] = Math.max(0, bossCd[k] - dt); });
+  if (bossRageLeft > 0) bossRageLeft = Math.max(0, bossRageLeft - dt);
+
+  const isBossMe = amIBoss();
   const amIChallenger = (role === "viewer" && room.challenger && room.challenger.id === myId);
-  const isActive = (role === "host") || amIChallenger;
-  const timeLeft = getTimeLeft();
-  const zone = getZone(timeLeft);
+  const isActive = mode === "normal" ? ((role === "host") || amIChallenger) : (room.players && room.players[myId]?.alive);
+  const zone = getZone();
 
   if (localMe.dashCd > 0) {
     localMe.dashCd = Math.max(0, localMe.dashCd - dt);
@@ -1283,12 +1714,7 @@ function updateLocal(dt) {
 
   if (localAtkState === "windup") {
     localAtkTimer -= dt;
-    if (localAtkTimer <= 0) {
-      executeAttackHit();
-      localAtkState = "recover";
-      localAtkTimer = ATK_RECOVER;
-      atkTelegraph = null;
-    }
+    if (localAtkTimer <= 0) { executeAttackHit(); localAtkState = "recover"; localAtkTimer = ATK_RECOVER; atkTelegraph = null; }
   } else if (localAtkState === "recover") {
     localAtkTimer -= dt;
     if (localAtkTimer <= 0) localAtkState = "idle";
@@ -1303,67 +1729,60 @@ function updateLocal(dt) {
     const len = Math.hypot(dx, dy);
     if (len > 1) { dx /= len; dy /= len; }
 
+    const curSpeed = isBossMe ? (bossRageLeft > 0 ? SPEED * 1.5 : SPEED * 0.7) : SPEED;
     if (localMe.dashT > 0) {
       localMe.dashT -= dt;
-      dashTrails.push({
-        x: localMe.x, y: localMe.y, char: myChar, isHost: role === "host", life: 0.25
-      });
+      dashTrails.push({ x: localMe.x, y: localMe.y, char: myChar, isHost: role === "host", life: 0.25 });
       localMe.x += localMe.dashDx * DASH_SPEED * dt;
       localMe.y += localMe.dashDy * DASH_SPEED * dt;
     } else if (len > 0.01) {
-      localMe.x += dx * SPEED * dt;
-      localMe.y += dy * SPEED * dt;
+      localMe.x += dx * curSpeed * dt;
+      localMe.y += dy * curSpeed * dt;
       localMe.angle = Math.atan2(dy, dx);
     }
-
     localMe.x = Math.max(zone.left + PLAYER_R, Math.min(zone.right - PLAYER_R, localMe.x));
     localMe.y = Math.max(zone.top + PLAYER_R, Math.min(zone.bottom - PLAYER_R, localMe.y));
   }
 
-  if (role === "host" && room.challenger && room.weapon) {
+  // 무기 스폰 (방장 관리)
+  if (role === "host" && room.weapon && (mode !== "normal" || room.challenger)) {
     const w = room.weapon;
+    const warnT = mode === "boss" ? 1.0 : WEAPON_WARN_TIME;
+    const spawnT = mode === "boss" ? BOSS_WEAPON_INTERVAL : WEAPON_SPAWN_TIME;
     if (w.state === "idle") {
       localWeaponTimer += dt;
-      if (localWeaponTimer >= WEAPON_WARN_TIME) {
+      if (localWeaponTimer >= warnT) {
         w.state = "warn";
         w.type = ["w1", "w2", "w3"][Math.floor(Math.random() * 3)];
         const m = 60;
-        const minX = zone.left + m, maxX = Math.max(minX, zone.right - m);
-        const minY = zone.top + m, maxY = Math.max(minY, zone.bottom - m);
-        w.x = Math.round(minX + Math.random() * (maxX - minX));
-        w.y = Math.round(minY + Math.random() * (maxY - minY));
+        w.x = Math.round(zone.left + m + Math.random() * Math.max(10, zone.width - m * 2));
+        w.y = Math.round(zone.top + m + Math.random() * Math.max(10, zone.height - m * 2));
         fb("room/weapon", "PUT", w).catch(() => {});
         sfx.warn();
       }
     } else if (w.state === "warn") {
       localWeaponTimer += dt;
-      if (localWeaponTimer >= WEAPON_SPAWN_TIME) {
-        w.state = "spawned";
-        weaponSpawnAnim = 1.0;
-        fb("room/weapon/state", "PUT", "spawned").catch(() => {});
-      }
+      if (localWeaponTimer >= spawnT) { w.state = "spawned"; weaponSpawnAnim = 1.0; fb("room/weapon/state", "PUT", "spawned").catch(() => {}); }
     } else if (w.state === "spawned") {
-      const dh = Math.hypot(localMe.x - w.x, localMe.y - w.y);
-      const dc = Math.hypot(room.challenger.x - w.x, room.challenger.y - w.y);
-      if (dh < WEAPON_PICKUP_R) {
-        w.state = "held"; w.holder = "host"; w.holdLeft = WEAPON_HOLD_TIME;
-        localWeaponTimer = 0;
-        fb("room/weapon", "PUT", w).catch(() => {});
-        sfx.pickup();
-      } else if (dc < WEAPON_PICKUP_R) {
-        w.state = "held"; w.holder = "challenger"; w.holdLeft = WEAPON_HOLD_TIME;
-        localWeaponTimer = 0;
-        fb("room/weapon", "PUT", w).catch(() => {});
-        sfx.pickup();
+      if (mode === "normal") {
+        if (Math.hypot(localMe.x - w.x, localMe.y - w.y) < WEAPON_PICKUP_R) {
+          w.state = "held"; w.holder = "host"; w.holdLeft = WEAPON_HOLD_TIME; localWeaponTimer = 0; fb("room/weapon", "PUT", w).catch(() => {}); sfx.pickup();
+        } else if (room.challenger && Math.hypot(room.challenger.x - w.x, room.challenger.y - w.y) < WEAPON_PICKUP_R) {
+          w.state = "held"; w.holder = "challenger"; w.holdLeft = WEAPON_HOLD_TIME; localWeaponTimer = 0; fb("room/weapon", "PUT", w).catch(() => {}); sfx.pickup();
+        }
+      } else if (room.players) {
+        for (const p of Object.values(room.players)) {
+          if (!p || !p.alive || (mode === "boss" && p.id === room.bossId)) continue;
+          const px = p.id === myId ? localMe.x : p.x, py = p.id === myId ? localMe.y : p.y;
+          if (Math.hypot(px - w.x, py - w.y) < WEAPON_PICKUP_R) {
+            w.state = "held"; w.holder = p.id; w.holdLeft = WEAPON_HOLD_TIME; localWeaponTimer = 0; fb("room/weapon", "PUT", w).catch(() => {}); sfx.pickup(); break;
+          }
+        }
       }
     } else if (w.state === "held") {
       localWeaponTimer += dt;
       w.holdLeft = Math.max(0, WEAPON_HOLD_TIME - localWeaponTimer);
-      if (localWeaponTimer >= WEAPON_HOLD_TIME) {
-        w.state = "idle"; w.holder = null; w.timer = 0; w.holdLeft = 0;
-        localWeaponTimer = 0;
-        fb("room/weapon", "PUT", w).catch(() => {});
-      }
+      if (localWeaponTimer >= WEAPON_HOLD_TIME) { w.state = "idle"; w.holder = null; localWeaponTimer = 0; fb("room/weapon", "PUT", w).catch(() => {}); }
     }
   }
 
@@ -1387,8 +1806,9 @@ function renderLoop(now) {
   lastTime = now;
   updateLocal(dt);
 
+  const mode = getCurMode();
+  const zone = getZone();
   const timeLeft = getTimeLeft();
-  const zone = getZone(timeLeft);
 
   ctx.save();
   const scale = Math.min(cv.width / ARENA_W, cv.height / ARENA_H);
@@ -1400,12 +1820,10 @@ function renderLoop(now) {
   ctx.translate(ox, oy);
   ctx.scale(scale, scale);
 
-  if (imgs.bg.ok) {
-    ctx.drawImage(imgs.bg, 0, 0, ARENA_W, ARENA_H);
-  } else {
-    ctx.fillStyle = "#14532d";
-    ctx.fillRect(0, 0, ARENA_W, ARENA_H);
-  }
+  // 모드별 배경 이미지
+  const curBg = mode === "team" ? imgs.bgTeam : (mode === "boss" ? imgs.bgBoss : imgs.bg);
+  if (curBg && curBg.ok) ctx.drawImage(curBg, 0, 0, ARENA_W, ARENA_H);
+  else { ctx.fillStyle = "#14532d"; ctx.fillRect(0, 0, ARENA_W, ARENA_H); }
 
   if (zone.shrinking) {
     ctx.fillStyle = "rgba(185, 28, 28, 0.38)";
@@ -1413,158 +1831,91 @@ function renderLoop(now) {
     ctx.fillRect(0, zone.bottom, ARENA_W, ARENA_H - zone.bottom);
     ctx.fillRect(0, zone.top, zone.left, zone.height);
     ctx.fillRect(zone.right, zone.top, ARENA_W - zone.right, zone.height);
-    ctx.strokeStyle = "#ef4444";
-    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 5;
     ctx.strokeRect(zone.left, zone.top, zone.width, zone.height);
-  } else {
-    ctx.strokeStyle = "rgba(255,255,255,0.4)";
-    ctx.lineWidth = 6;
-    ctx.strokeRect(0, 0, ARENA_W, ARENA_H);
   }
 
+  // 중앙 타이머
   ctx.save();
-  ctx.font = "900 130px sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = timeLeft <= SHRINK_START
-    ? "rgba(248, 113, 113, 0.28)"
-    : "rgba(203, 213, 225, 0.25)";
-  ctx.fillText(Math.ceil(timeLeft).toString(), ARENA_W / 2, ARENA_H / 2);
+  ctx.font = "900 110px sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillStyle = "rgba(255,255,255,0.22)";
+  ctx.fillText(mode === "normal" ? Math.ceil(timeLeft).toString() : `${timeLeft}s`, ARENA_W / 2, ARENA_H / 2);
   ctx.restore();
 
-  dashTrails.forEach(d => {
+  // 보스 스킬 1.8초 깜박임 빨간 예고
+  if (room && room.bossSkill && Date.now() < room.bossSkill.hitTs) {
+    const sk = room.bossSkill;
+    const blink = Math.floor(Date.now() / 120) % 2 === 0 ? 0.48 : 0.18;
     ctx.save();
-    ctx.globalAlpha = Math.max(0, d.life * 1.6);
-    const maxSize = d.isHost ? HOST_CHAR_SIZE : CHAL_CHAR_SIZE;
-    const im = imgs[d.char || "tannong"];
-    if (im && im.ok && im.naturalWidth > 0 && im.naturalHeight > 0) {
-      const ratio = im.naturalWidth / im.naturalHeight;
-      let dw = maxSize, dh = maxSize;
-      if (ratio >= 1) dh = maxSize / ratio; else dw = maxSize * ratio;
-      ctx.drawImage(im, d.x - dw / 2, d.y - dh / 2, dw, dh);
-    } else {
-      ctx.beginPath();
-      ctx.arc(d.x, d.y, PLAYER_R, 0, Math.PI * 2);
-      ctx.fillStyle = "#38bdf8";
-      ctx.fill();
+    ctx.fillStyle = `rgba(239, 68, 68, ${blink})`;
+    ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 4;
+    if (sk.type === "shockwave") {
+      ctx.beginPath(); ctx.moveTo(sk.x, sk.y);
+      ctx.arc(sk.x, sk.y, 300, sk.angle - Math.PI / 3, sk.angle + Math.PI / 3);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (sk.type === "charge") {
+      ctx.translate(sk.x, sk.y); ctx.rotate(sk.angle);
+      const h = PLAYER_R * 1.2 * 2;
+      ctx.fillRect(0, -h / 2, 380, h); ctx.strokeRect(0, -h / 2, 380, h);
+    } else if (sk.type === "bossDash") {
+      ctx.translate(sk.x, sk.y); ctx.rotate(sk.angle);
+      ctx.fillRect(0, -PLAYER_R, 180, PLAYER_R * 2); ctx.strokeRect(0, -PLAYER_R, 180, PLAYER_R * 2);
     }
     ctx.restore();
-  });
+  }
 
+  // 무기
   if (room && room.weapon) {
     const w = room.weapon;
     if (w.state === "warn") {
       const pulse = 1 + Math.sin(now * 0.012) * 0.14;
-      const baseR = 51;
-      ctx.save();
-      ctx.translate(w.x, w.y);
-      ctx.beginPath();
-      ctx.arc(0, 0, baseR * pulse, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(239,68,68,${0.22 + Math.abs(Math.sin(now * 0.012)) * 0.25})`;
-      ctx.fill();
-      ctx.rotate(now * 0.004);
-      ctx.setLineDash([12, 8]);
-      ctx.beginPath();
-      ctx.arc(0, 0, baseR, 0, Math.PI * 2);
-      ctx.strokeStyle = "#ef4444";
-      ctx.lineWidth = 4;
-      ctx.stroke();
+      ctx.save(); ctx.translate(w.x, w.y);
+      ctx.beginPath(); ctx.arc(0, 0, 51 * pulse, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(239,68,68,0.28)"; ctx.fill();
+      ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 4; ctx.setLineDash([12, 8]); ctx.stroke();
       ctx.restore();
     } else if (w.state === "spawned") {
-      const popScale = 1 + Math.sin(weaponSpawnAnim * Math.PI) * 0.5;
-      const bounceY = -Math.sin(weaponSpawnAnim * Math.PI) * 24;
-      const wSize = Math.round(CHAL_CHAR_SIZE * 1.2);
-      ctx.save();
-      ctx.translate(w.x, w.y + bounceY);
-      ctx.scale(popScale, popScale);
-      ctx.beginPath();
-      ctx.arc(0, 0, 32, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(250,204,21,0.28)";
-      ctx.fill();
+      const wSize = Math.round(CHAL_CHAR_SIZE * 1.0);
+      ctx.save(); ctx.translate(w.x, w.y);
+      ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI * 2); ctx.fillStyle = "rgba(250,204,21,0.28)"; ctx.fill();
       const wi = imgs[w.type || "w1"];
-      if (wi && wi.ok) {
-        ctx.drawImage(wi, -wSize / 2, -wSize / 2, wSize, wSize);
-      } else {
-        ctx.font = "54px sans-serif";
-        ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText(weaponEmoji[w.type] || "⚔️", 0, 0);
-      }
+      if (wi && wi.ok) ctx.drawImage(wi, -wSize / 2, -wSize / 2, wSize, wSize);
+      else { ctx.font = "54px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(weaponEmoji[w.type] || "⚔️", 0, 0); }
       ctx.restore();
     }
   }
 
-  if (atkTelegraph) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(localMe.x, localMe.y);
-    ctx.arc(localMe.x, localMe.y, ATK_RANGE, localMe.angle - 0.75, localMe.angle + 0.75);
-    ctx.closePath();
-    ctx.fillStyle = "rgba(244,63,94,0.3)";
-    ctx.fill();
-    ctx.restore();
+  // 캐릭터 그리기
+  if (mode === "normal") {
+    if (room && room.host) drawPlayer(role === "host" ? localMe.x : interp.host.x, role === "host" ? localMe.y : interp.host.y, room.host, true, role === "host" ? localMe.angle : (room.host.angle || 0), null);
+    if (room && room.challenger) {
+      const isMe = (role === "viewer" && room.challenger.id === myId);
+      drawPlayer(isMe ? localMe.x : interp.challenger.x, isMe ? localMe.y : interp.challenger.y, room.challenger, false, isMe ? localMe.angle : (room.challenger.angle || Math.PI), null);
+    }
+  } else if (room && room.players) {
+    Object.values(room.players).forEach(p => {
+      if (!p || !p.alive) return;
+      const isMe = p.id === myId;
+      const borderColor = mode === "boss" ? (p.id === room.bossId ? "#ef4444" : null) : (TEAM_COLORS[p.team] || null);
+      drawPlayer(isMe ? localMe.x : p.x, isMe ? localMe.y : p.y, p, p.id === room.host?.id || p.id === room.bossId, isMe ? localMe.angle : (p.angle || 0), borderColor);
+    });
   }
 
-  slashEffects.forEach(s => {
-    const p = 1 - s.life / 0.22;
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, 1 - p);
-    ctx.beginPath();
-    ctx.moveTo(s.x, s.y);
-    ctx.arc(s.x, s.y, ATK_RANGE + p * 20, s.angle - 0.75, s.angle + 0.75);
-    ctx.closePath();
-    ctx.fillStyle = "#fef08a";
-    ctx.fill();
-    ctx.strokeStyle = "#f43f5e";
-    ctx.lineWidth = 6 * (1 - p);
-    ctx.stroke();
-    ctx.restore();
-  });
-
-  if (room && room.host) {
-    const isMe = (role === "host");
-    drawPlayer(
-      isMe ? localMe.x : interp.host.x,
-      isMe ? localMe.y : interp.host.y,
-      room.host, true,
-      isMe ? localMe.angle : (room.host.angle || 0)
-    );
-  }
-  if (room && room.challenger) {
-    const isMe = (role === "viewer" && room.challenger.id === myId);
-    drawPlayer(
-      isMe ? localMe.x : interp.challenger.x,
-      isMe ? localMe.y : interp.challenger.y,
-      room.challenger, false,
-      isMe ? localMe.angle : (room.challenger.angle || Math.PI)
-    );
-  }
-
+  // 플로팅 텍스트 & 이모티콘
   floatTexts.forEach(f => {
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, f.life);
-    ctx.font = "bold 20px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillStyle = f.color;
-    ctx.strokeStyle = "#000";
-    ctx.lineWidth = 3;
-    ctx.strokeText(f.text || "", f.x, f.y);
-    ctx.fillText(f.text || "", f.x, f.y);
+    ctx.save(); ctx.globalAlpha = Math.max(0, f.life);
+    ctx.font = "900 20px sans-serif"; ctx.textAlign = "center";
+    ctx.fillStyle = f.color; ctx.strokeStyle = "#000"; ctx.lineWidth = 4;
+    ctx.strokeText(f.text || "", f.x, f.y); ctx.fillText(f.text || "", f.x, f.y);
     ctx.restore();
   });
-
   flyingEmotes.forEach(e => {
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(1, e.life));
-    ctx.font = "44px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(e.emoji, e.x, e.y);
+    ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, e.life));
+    ctx.font = "44px sans-serif"; ctx.textAlign = "center"; ctx.fillText(e.emoji, e.x, e.y);
     if (e.nick) {
-      ctx.font = "bold 12px sans-serif";
-      ctx.fillStyle = "#fff";
-      ctx.strokeStyle = "#000";
-      ctx.lineWidth = 3;
-      ctx.strokeText(e.nick, e.x, e.y + 22);
-      ctx.fillText(e.nick, e.x, e.y + 22);
+      ctx.font = "bold 14px sans-serif"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = 3;
+      ctx.strokeText(e.nick, e.x, e.y + 24); ctx.fillText(e.nick, e.x, e.y + 24);
     }
     ctx.restore();
   });
@@ -1573,89 +1924,73 @@ function renderLoop(now) {
   if (inGame) rafId = requestAnimationFrame(renderLoop);
 }
 
-function drawPlayer(x, y, p, isHost, facingAngle) {
+function drawPlayer(x, y, p, isHost, facingAngle, borderColor) {
   const now = Date.now();
   const isInvul = p.invul && now < p.invul;
-
-  if (!drawPlayer.lastPos) drawPlayer.lastPos = {};
-  const key = isHost ? "host" : "challenger";
-  const prev = drawPlayer.lastPos[key] || { x, y, moveT: 0 };
-  const moved = Math.hypot(x - prev.x, y - prev.y) > 0.4;
-  const moveT = moved ? prev.moveT + 1 : 0;
-  drawPlayer.lastPos[key] = { x, y, moveT };
-
-  const tilt = moved ? Math.sin(now * 0.018) * 0.18 : 0;
-  const bobY = moved ? -Math.abs(Math.sin(now * 0.018)) * 4 : 0;
-
-  ctx.save();
-  if (isInvul && Math.floor(now / 80) % 2 === 0) {
-    ctx.globalAlpha = 0.4;
-  } else {
-    ctx.globalAlpha = 1.0;
-  }
-
-  ctx.translate(x, y + bobY);
-  ctx.rotate(tilt);
-
   const maxSize = isHost ? HOST_CHAR_SIZE : CHAL_CHAR_SIZE;
-  const im = imgs[p.char || (isHost ? "yangrae" : "tannong")];
-  if (im && im.ok && im.naturalWidth > 0 && im.naturalHeight > 0) {
-    const ratio = im.naturalWidth / im.naturalHeight;
-    let dw = maxSize, dh = maxSize;
-    if (ratio >= 1) {
-      dh = maxSize / ratio;
-    } else {
-      dw = maxSize * ratio;
-    }
-    ctx.drawImage(im, -dw / 2, -dh / 2, dw, dh);
-  } else {
-    ctx.beginPath();
-    ctx.arc(0, 0, PLAYER_R, 0, Math.PI * 2);
-    ctx.fillStyle = isHost ? "#e11d48" : "#38bdf8";
-    ctx.fill();
-  }
-  ctx.restore();
 
-  const w = room && room.weapon;
-  const isHolding = w && w.state === "held" && (w.holder === key || w.holder === p.id);
-  if (isHolding) {
-    const handDist = isHost ? 40 : 30;
-    const wx = x + Math.cos(facingAngle) * handDist;
-    const wy = y + bobY + Math.sin(facingAngle) * handDist;
-    const wSize = Math.round(maxSize * 1.2);
+  // 팀/보스 두꺼운 색상 테두리
+  if (borderColor) {
     ctx.save();
-    ctx.translate(wx, wy);
-    ctx.rotate(facingAngle + Math.PI / 4);
-    const wi = imgs[w.type || "w1"];
-    if (wi && wi.ok) {
-      ctx.drawImage(wi, -wSize / 2, -wSize / 2, wSize, wSize);
-    } else {
-      ctx.font = `${Math.round(wSize * 0.7)}px sans-serif`;
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(weaponEmoji[w.type] || "⚔️", 0, 0);
-    }
+    ctx.beginPath();
+    ctx.arc(x, y, maxSize * 0.48, 0, Math.PI * 2);
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 8;
+    ctx.stroke();
     ctx.restore();
   }
 
-  const topOffset = isHost ? 64 : 50;
+  ctx.save();
+  ctx.globalAlpha = (isInvul && Math.floor(now / 80) % 2 === 0) ? 0.4 : 1.0;
+  ctx.translate(x, y);
+  const im = imgs[p.char || (isHost ? "yangrae" : "tannong")];
+  if (im && im.ok && im.naturalWidth > 0) {
+    const ratio = im.naturalWidth / im.naturalHeight;
+    let dw = maxSize, dh = maxSize;
+    if (ratio >= 1) dh = maxSize / ratio; else dw = maxSize * ratio;
+    ctx.drawImage(im, -dw / 2, -dh / 2, dw, dh);
+  } else {
+    ctx.beginPath(); ctx.arc(0, 0, PLAYER_R, 0, Math.PI * 2);
+    ctx.fillStyle = isHost ? "#e11d48" : "#38bdf8"; ctx.fill();
+  }
+  ctx.restore();
+
+  // 무기 표시
+  const w = room && room.weapon;
+  const key = isHost ? "host" : "challenger";
+  if (w && w.state === "held" && (w.holder === key || w.holder === p.id)) {
+    const handDist = isHost ? 48 : 36;
+    const wx = x + Math.cos(facingAngle) * handDist, wy = y + Math.sin(facingAngle) * handDist;
+    const wSize = Math.round(maxSize * 0.9);
+    ctx.save(); ctx.translate(wx, wy); ctx.rotate(facingAngle + Math.PI / 4);
+    const wi = imgs[w.type || "w1"];
+    if (wi && wi.ok) ctx.drawImage(wi, -wSize / 2, -wSize / 2, wSize, wSize);
+    else { ctx.font = "36px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(weaponEmoji[w.type] || "⚔️", 0, 0); }
+    ctx.restore();
+  }
+
+  // 크고 선명한 닉네임
+  const topOffset = isHost ? 78 : 60;
   const displayNick = p.nick || "익명";
-  ctx.font = "bold 14px sans-serif";
+  ctx.font = "900 18px sans-serif";
   ctx.textAlign = "center";
-  ctx.fillStyle = "#fff";
-  ctx.strokeStyle = "#000";
-  ctx.lineWidth = 3;
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#000000";
+  ctx.lineWidth = 4;
+  ctx.lineJoin = "round";
   ctx.strokeText(displayNick, x, y - topOffset);
   ctx.fillText(displayNick, x, y - topOffset);
 
-  const maxHp = p.maxHp || (isHost ? 5 : 3);
-  const bw = 12, gap = 3;
-  const totalW = maxHp * bw + (maxHp - 1) * gap;
-  for (let i = 0; i < maxHp; i++) {
-    ctx.fillStyle = i < (p.hp || 0) ? (isHost ? "#facc15" : "#4ade80") : "rgba(15,23,42,0.8)";
-    ctx.fillRect(x - totalW / 2 + i * (bw + gap), y - topOffset + 8, bw, 7);
-    ctx.strokeStyle = "#000";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x - totalW / 2 + i * (bw + gap), y - topOffset + 8, bw, 7);
+  // 체력바 (보스 레이드의 보스는 상단 대형 바로 표시하므로 머리 위는 생략 가능)
+  if (!(getCurMode() === "boss" && p.id === room.bossId)) {
+    const maxHp = p.maxHp || (isHost ? 5 : 3);
+    const bw = 13, gap = 3, totalW = maxHp * bw + (maxHp - 1) * gap;
+    for (let i = 0; i < maxHp; i++) {
+      ctx.fillStyle = i < (p.hp || 0) ? (isHost ? "#facc15" : "#4ade80") : "rgba(15,23,42,0.8)";
+      ctx.fillRect(x - totalW / 2 + i * (bw + gap), y - topOffset + 8, bw, 8);
+      ctx.strokeStyle = "#000"; ctx.lineWidth = 1.5;
+      ctx.strokeRect(x - totalW / 2 + i * (bw + gap), y - topOffset + 8, bw, 8);
+    }
   }
 }
 </script>
