@@ -310,6 +310,9 @@ let room = null;
 let queue = {};
 let lastPingMs = 0;
 
+// 핑 최적화용 상태
+let lastSentX = -1, lastSentY = -1, lastSentAngle = -99;
+
 const localMe = { x: 250, y: 300, angle: 0, dashT: 0, dashCd: 0, dashDx: 0, dashDy: 0 };
 const interp = {
   host: { x: 250, y: 300, tx: 250, ty: 300 },
@@ -394,6 +397,7 @@ async function createHostRoom() {
   myChar = "yangrae";
   localMe.x = 240; localMe.y = 300;
   localWeaponTimer = 0;
+  lastSentX = -1; lastSentY = -1; lastSentAngle = -99;
   const now = Date.now();
 
   const initRoom = {
@@ -424,6 +428,7 @@ async function joinViewer(charKey) {
   saveNick();
   role = "viewer";
   myChar = charKey;
+  lastSentX = -1; lastSentY = -1; lastSentAngle = -99;
   try {
     const r = await fb("room", "GET");
     if (!r || r.status !== "playing") return showErr("아직 방장이 방을 개설하지 않았습니다.");
@@ -445,26 +450,29 @@ function startGame() {
   lastTime = performance.now();
 
   clearInterval(heartbeatTimer);
-  heartbeatTimer = setInterval(sendHeartbeat, HEARTBEAT_MS);
+  heartbeatTimer = setInterval(sendHeartbeatAndQueue, HEARTBEAT_MS);
 
   syncLoop();
   cancelAnimationFrame(rafId);
   rafId = requestAnimationFrame(renderLoop);
 }
 
-async function sendHeartbeat() {
+// 1초마다 생존 신호(ping) 전송 + 대기열(queue) 갱신 분리
+async function sendHeartbeatAndQueue() {
   if (!inGame) return;
   const now = Date.now();
   try {
     if (role === "host") {
-      await fb("room/host/ping", "PUT", now);
+      fb("room/host/ping", "PUT", now).catch(() => {});
     } else if (role === "viewer") {
       if (room && room.challenger && room.challenger.id === myId) {
-        await fb("room/challenger/ping", "PUT", now);
+        fb("room/challenger/ping", "PUT", now).catch(() => {});
       } else {
-        await fb(`queue/${myId}/ping`, "PUT", now);
+        fb(`queue/${myId}/ping`, "PUT", now).catch(() => {});
       }
     }
+    const qData = await fb("queue", "GET");
+    queue = qData || {};
   } catch (_) {}
 }
 
@@ -512,22 +520,21 @@ window.addEventListener("beforeunload", () => {
   }
 });
 
-// ================= 순차 동기화 루프 =================
+// ================= 고속 순차 동기화 루프 =================
 async function syncLoop() {
   if (!inGame) return;
   const t0 = performance.now();
   try {
-    const [rData, qData] = await Promise.all([fb("room", "GET"), fb("queue", "GET")]);
+    // 전투 중에는 room.json 1개만 빠르게 조회
+    const rData = await fb("room", "GET");
     lastPingMs = Math.round(performance.now() - t0);
     updateNetBadge(lastPingMs);
 
-    // 방장은 자신의 로컬 무기 상태를 덮어쓰지 않도록 유지
     const prevWeapon = (role === "host" && room && room.weapon) ? room.weapon : null;
     room = rData;
     if (role === "host" && room && prevWeapon) {
       room.weapon = prevWeapon;
     }
-    queue = qData || {};
 
     if (!room) {
       if (role === "viewer") showResult("방 종료", "방장(양래)이 방을 나갔습니다.");
@@ -547,23 +554,19 @@ async function syncLoop() {
     const amIChallenger = (role === "viewer" && room.challenger && room.challenger.id === myId);
 
     if (role === "host") {
-      await hostTick(now);
+      hostTick(now);
     }
 
-    if (role === "host" && !room.paused) {
-      await fb("room/host", "PATCH", {
-        x: Math.round(localMe.x),
-        y: Math.round(localMe.y),
-        angle: Number(localMe.angle.toFixed(2)),
-        ping: now
-      });
-    } else if (amIChallenger && !room.paused) {
-      await fb("room/challenger", "PATCH", {
-        x: Math.round(localMe.x),
-        y: Math.round(localMe.y),
-        angle: Number(localMe.angle.toFixed(2)),
-        ping: now
-      });
+    // 좌표 전송: await 기다리지 않음 + 움직였을 때만 전송
+    if (!room.paused && (role === "host" || amIChallenger)) {
+      const rx = Math.round(localMe.x);
+      const ry = Math.round(localMe.y);
+      const ra = Number(localMe.angle.toFixed(2));
+      if (rx !== lastSentX || ry !== lastSentY || ra !== lastSentAngle) {
+        lastSentX = rx; lastSentY = ry; lastSentAngle = ra;
+        const targetPath = role === "host" ? "room/host" : "room/challenger";
+        fb(targetPath, "PATCH", { x: rx, y: ry, angle: ra, ping: now }).catch(() => {});
+      }
     }
 
     updateHUD(amIChallenger);
@@ -576,7 +579,7 @@ async function syncLoop() {
   } catch (e) {
     updateNetBadge(-1);
   }
-  if (inGame) syncTimer = setTimeout(syncLoop, 60);
+  if (inGame) syncTimer = setTimeout(syncLoop, 20);
 }
 
 function updateNetBadge(ms) {
@@ -590,7 +593,7 @@ async function hostTick(now) {
   const aliveQueue = [];
   for (const [qid, q] of Object.entries(queue)) {
     if (!q || now - (q.ping || 0) > GHOST_TIMEOUT_MS) {
-      await fb(`queue/${qid}`, "DELETE");
+      fb(`queue/${qid}`, "DELETE").catch(() => {});
       delete queue[qid];
     } else {
       aliveQueue.push(q);
@@ -611,7 +614,7 @@ async function hostTick(now) {
     const startHp = (room.augs && room.augs.nextImcha) ? 2 : 3;
     if (room.augs && room.augs.nextImcha) {
       room.augs.nextImcha = false;
-      await fb("room/augs/nextImcha", "PUT", false);
+      fb("room/augs/nextImcha", "PUT", false).catch(() => {});
       addFloat(760, 260, "너 임차! -1 HP", "#f87171");
     }
 
@@ -627,11 +630,11 @@ async function hostTick(now) {
 
   if (room.host && room.host.invul > 0 && now >= room.host.invul) {
     room.host.invul = 0;
-    await fb("room/host/invul", "PUT", 0);
+    fb("room/host/invul", "PUT", 0).catch(() => {});
   }
   if (room.challenger && room.challenger.invul > 0 && now >= room.challenger.invul) {
     room.challenger.invul = 0;
-    await fb("room/challenger/invul", "PUT", 0);
+    fb("room/challenger/invul", "PUT", 0).catch(() => {});
   }
 }
 
@@ -830,7 +833,7 @@ async function executeAttackHit() {
 
   if (targetKey === "host" && room.augs && room.augs.shield) {
     room.augs.shield = false;
-    await fb("room/augs/shield", "PUT", false);
+    fb("room/augs/shield", "PUT", false).catch(() => {});
     addFloat(target.x, target.y - 40, "방어 성공!", "#38bdf8");
     shakeMag = 6;
     return;
@@ -840,7 +843,7 @@ async function executeAttackHit() {
   if (myKey === "host" && room.augs && room.augs.doubleDmg) {
     dmg = 2;
     room.augs.doubleDmg = false;
-    await fb("room/augs/doubleDmg", "PUT", false);
+    fb("room/augs/doubleDmg", "PUT", false).catch(() => {});
   }
 
   const newHp = Math.max(0, target.hp - dmg);
@@ -936,7 +939,6 @@ function updateLocal(dt) {
     localMe.y = Math.max(PLAYER_R, Math.min(ARENA_H - PLAYER_R, localMe.y));
   }
 
-  // 방장 무기 타이머 (로컬 변수 사용으로 서버 덮어쓰기 방지)
   if (role === "host" && room.challenger && room.weapon) {
     const w = room.weapon;
     if (w.state === "idle") {
@@ -946,13 +948,13 @@ function updateLocal(dt) {
         w.type = ["w1", "w2", "w3"][Math.floor(Math.random() * 3)];
         w.x = Math.round(140 + Math.random() * (ARENA_W - 280));
         w.y = Math.round(120 + Math.random() * (ARENA_H - 240));
-        fb("room/weapon", "PUT", w);
+        fb("room/weapon", "PUT", w).catch(() => {});
       }
     } else if (w.state === "warn") {
       localWeaponTimer += dt;
       if (localWeaponTimer >= WEAPON_SPAWN_TIME) {
         w.state = "spawned";
-        fb("room/weapon/state", "PUT", "spawned");
+        fb("room/weapon/state", "PUT", "spawned").catch(() => {});
       }
     } else if (w.state === "spawned") {
       const dh = Math.hypot(room.host.x - w.x, room.host.y - w.y);
@@ -960,11 +962,11 @@ function updateLocal(dt) {
       if (dh < PLAYER_R + 24) {
         w.state = "held"; w.holder = "host"; w.holdLeft = WEAPON_HOLD_TIME;
         localWeaponTimer = 0;
-        fb("room/weapon", "PUT", w);
+        fb("room/weapon", "PUT", w).catch(() => {});
       } else if (dc < PLAYER_R + 24) {
         w.state = "held"; w.holder = "challenger"; w.holdLeft = WEAPON_HOLD_TIME;
         localWeaponTimer = 0;
-        fb("room/weapon", "PUT", w);
+        fb("room/weapon", "PUT", w).catch(() => {});
       }
     } else if (w.state === "held") {
       localWeaponTimer += dt;
@@ -972,7 +974,7 @@ function updateLocal(dt) {
       if (localWeaponTimer >= WEAPON_HOLD_TIME) {
         w.state = "idle"; w.holder = null; w.timer = 0; w.holdLeft = 0;
         localWeaponTimer = 0;
-        fb("room/weapon", "PUT", w);
+        fb("room/weapon", "PUT", w).catch(() => {});
       }
     }
   }
@@ -1095,7 +1097,6 @@ function drawPlayer(x, y, p, isHost) {
     ctx.globalAlpha = 1.0;
   }
 
-  // 이미지 (그림자 제거 & 원본 비율 유지, 양래 크기 확대)
   const maxSize = isHost ? 96 : 64;
   const im = imgs[p.char];
   if (im && im.ok && im.naturalWidth > 0 && im.naturalHeight > 0) {
@@ -1115,7 +1116,6 @@ function drawPlayer(x, y, p, isHost) {
   }
   ctx.restore();
 
-  // 닉네임 & 체력 칸 (커진 양래 키에 맞춰 높이 조정)
   const topOffset = isHost ? 64 : 50;
   ctx.font = "bold 13px sans-serif";
   ctx.textAlign = "center";
