@@ -251,10 +251,12 @@ const DB_URL = "https://yangraebabo2-default-rtdb.firebaseio.com";
 const ARENA_W = 1000, ARENA_H = 600;
 const ROUND_TIME = 30;
 const SHRINK_START = 15;
-const MAX_SHRINK_RATIO = 0.58; // 최대 58%까지 안쪽으로 축소 (더 좁아짐)
+const MAX_SHRINK_RATIO = 0.58; // 최소 맵 크기 축소 비율
 const HOST_SPAWN_X = 110, HOST_SPAWN_Y = 300;
 const CHAL_SPAWN_X = 890, CHAL_SPAWN_Y = 300;
 const PLAYER_R = 26;
+const HOST_CHAR_SIZE = 96;
+const CHAL_CHAR_SIZE = 64;
 const WEAPON_PICKUP_R = Math.round((PLAYER_R + 24) * 1.5); // 1.5배 확대 (=75)
 const SPEED = 290;
 const DASH_SPEED = 780, DASH_DUR = 0.16, DASH_CD = 1.6;
@@ -450,7 +452,7 @@ async function createHostRoom() {
     roundStart: now,
     augs: { shield: false, doubleDmg: false, missRate: 0, nextImcha: false },
     weapon: { state: "idle", type: "w1", x: 500, y: 300, timer: 0, holder: null, holdLeft: 0 },
-    host: { id: myId, nick: myNick, char: "yangrae", x: HOST_SPAWN_X, y: HOST_SPAWN_Y, angle: 0, hp: 3, maxHp: 5, invul: 0, ping: now },
+    host: { id: myId, nick: myNick || "양래", char: "yangrae", x: HOST_SPAWN_X, y: HOST_SPAWN_Y, angle: 0, hp: 3, maxHp: 5, invul: 0, ping: now },
     challenger: null
   };
 
@@ -468,7 +470,7 @@ async function createHostRoom() {
 async function joinViewer(charKey) {
   saveNick();
   role = "viewer";
-  myChar = charKey;
+  myChar = charKey || "tannong";
   wasChallenger = false;
   localRoundLeft = ROUND_TIME;
   lastRoundStart = 0;
@@ -478,7 +480,9 @@ async function joinViewer(charKey) {
     const r = await fb("room", "GET");
     if (!r || r.status !== "playing") return showErr("아직 방장이 방을 개설하지 않았습니다.");
     const now = Date.now();
-    await fb(`queue/${myId}`, "PUT", { id: myId, nick: myNick, char: myChar, ping: now, joinedAt: now });
+    const entry = { id: myId, nick: myNick || "익명", char: myChar, ping: now, joinedAt: now };
+    queue[myId] = entry;
+    await fb(`queue/${myId}`, "PUT", entry);
     room = r;
     startGame();
   } catch (e) {
@@ -511,7 +515,8 @@ async function sendHeartbeatAndQueue() {
     } else if (role === "viewer") {
       if (room && room.challenger && room.challenger.id === myId) {
         fb("room/challenger/ping", "PUT", now).catch(() => {});
-      } else {
+      } else if (queue[myId]) {
+        // 깨진 껍데기 데이터 생성 방지: queue[myId]가 있을 때만 ping 갱신
         fb(`queue/${myId}/ping`, "PUT", now).catch(() => {});
       }
     }
@@ -589,11 +594,11 @@ async function syncLoop() {
     }
     prevWeaponState = room.weapon ? room.weapon.state : "idle";
 
-    if (room.host) {
+    if (room.host && typeof room.host.x === "number") {
       interp.host.tx = room.host.x;
       interp.host.ty = room.host.y;
     }
-    if (room.challenger) {
+    if (room.challenger && typeof room.challenger.x === "number") {
       interp.challenger.tx = room.challenger.x;
       interp.challenger.ty = room.challenger.y;
     }
@@ -610,9 +615,9 @@ async function syncLoop() {
         }
         wasChallenger = true;
       } else {
-        if (wasChallenger || !queue[myId]) {
+        if (wasChallenger || !queue[myId] || !queue[myId].nick) {
           wasChallenger = false;
-          const reEntry = { id: myId, nick: myNick, char: myChar, ping: now, joinedAt: now };
+          const reEntry = { id: myId, nick: myNick || "익명", char: myChar || "tannong", ping: now, joinedAt: now };
           queue[myId] = reEntry;
           fb(`queue/${myId}`, "PUT", reEntry).catch(() => {});
         }
@@ -637,7 +642,7 @@ async function syncLoop() {
     updateHUD(amIChallenger);
 
     if (room.status === "ended") {
-      showResult(room.winner === "host" ? "👑 양래 승리!" : "🎉 도전자 승리!", `최종 처치: ${room.kills} / ${room.goal}`);
+      showResult(room.winner === "host" ? "👑 양래 승리!" : "🎉 도전자 승리!", `최종 처치: ${room.kills || 0} / ${room.goal || 3}`);
       return;
     }
 
@@ -657,7 +662,8 @@ function updateNetBadge(ms) {
 async function hostTick(now) {
   const aliveQueue = [];
   for (const [qid, q] of Object.entries(queue)) {
-    if (!q || now - (q.ping || 0) > GHOST_TIMEOUT_MS) {
+    // undefined/깨진 데이터 즉시 제거
+    if (!q || !q.id || !q.nick || now - (q.ping || 0) > GHOST_TIMEOUT_MS) {
       fb(`queue/${qid}`, "DELETE").catch(() => {});
       delete queue[qid];
     } else {
@@ -666,7 +672,7 @@ async function hostTick(now) {
   }
   aliveQueue.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
 
-  if (room.challenger && now - (room.challenger.ping || 0) > GHOST_TIMEOUT_MS) {
+  if (room.challenger && (!room.challenger.id || now - (room.challenger.ping || 0) > GHOST_TIMEOUT_MS)) {
     await fb("room/challenger", "DELETE");
     room.challenger = null;
   }
@@ -677,7 +683,7 @@ async function hostTick(now) {
     if (freshQ) {
       queue = freshQ;
       for (const [qid, q] of Object.entries(queue)) {
-        if (q && now - (q.ping || 0) <= GHOST_TIMEOUT_MS) aliveQueue.push(q);
+        if (q && q.id && q.nick && now - (q.ping || 0) <= GHOST_TIMEOUT_MS) aliveQueue.push(q);
       }
       aliveQueue.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
     }
@@ -700,7 +706,7 @@ async function hostTick(now) {
     localMe.angle = 0;
 
     const newC = {
-      id: next.id, nick: next.nick, char: next.char,
+      id: next.id, nick: next.nick || "익명", char: next.char || "tannong",
       x: CHAL_SPAWN_X, y: CHAL_SPAWN_Y, angle: Math.PI, hp: startHp, maxHp: 3, invul: now + INVUL_JOIN * 1000, ping: now
     };
     room.roundStart = now;
@@ -729,10 +735,10 @@ async function hostTick(now) {
 function openAugModal(choices) {
   const wrap = document.getElementById("augCards");
   wrap.innerHTML = "";
-  choices.forEach(c => {
+  (choices || []).forEach(c => {
     const card = document.createElement("div");
     card.className = "aug-card";
-    card.innerHTML = `<div class="aug-icon">${c.icon}</div><div class="aug-name">${c.name}</div><div class="aug-desc">${c.desc}</div>`;
+    card.innerHTML = `<div class="aug-icon">${c.icon || "✨"}</div><div class="aug-name">${c.name || ""}</div><div class="aug-desc">${c.desc || ""}</div>`;
     card.onclick = () => selectAug(c.id);
     wrap.appendChild(card);
   });
@@ -744,7 +750,7 @@ async function selectAug(id) {
   if (!room || role !== "host") return;
 
   const augs = room.augs || { shield: false, doubleDmg: false, missRate: 0, nextImcha: false };
-  let newHp = room.host.hp;
+  let newHp = room.host.hp || 3;
 
   if (id === "heal3") newHp = Math.min(5, newHp + 3);
   else if (id === "shield1") augs.shield = true;
@@ -761,8 +767,8 @@ async function selectAug(id) {
 }
 
 function showResult(title, desc) {
-  document.getElementById("resTitle").textContent = title;
-  document.getElementById("resDesc").textContent = desc;
+  document.getElementById("resTitle").textContent = title || "게임 종료";
+  document.getElementById("resDesc").textContent = desc || "";
   document.getElementById("resultModal").style.display = "flex";
 }
 
@@ -786,13 +792,15 @@ function updateHUD(amIChallenger) {
   if (a.nextImcha) tags.innerHTML += `<span class="aug-tag">⚠️ 너 임차 대기</span>`;
 
   const qList = document.getElementById("qList");
-  const sorted = Object.values(queue).sort((x, y) => (x.joinedAt || 0) - (y.joinedAt || 0));
+  const sorted = Object.values(queue)
+    .filter(q => q && q.id && q.nick)
+    .sort((x, y) => (x.joinedAt || 0) - (y.joinedAt || 0));
   qList.innerHTML = sorted.length === 0
     ? `<div style="font-size:11px;color:#64748b;text-align:center">대기자 없음</div>`
     : sorted.map(q => `
       <div class="qitem ${q.id === myId ? 'me' : ''}">
-        <img class="qavatar" src="${q.char}.png" onerror="this.style.display='none'">
-        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${q.nick}</span>
+        <img class="qavatar" src="${q.char || 'tannong'}.png" onerror="this.style.display='none'">
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${q.nick || "익명"}</span>
       </div>`).join("");
 
   const w = room.weapon || {};
@@ -944,7 +952,7 @@ async function executeAttackHit() {
   }
 
   const zone = getZone(getTimeLeft());
-  const newHp = Math.max(0, target.hp - dmg);
+  const newHp = Math.max(0, (target.hp || 1) - dmg);
   const angle = Math.atan2(dy, dx);
   const kx = Math.max(zone.left + PLAYER_R, Math.min(zone.right - PLAYER_R, target.x + Math.cos(angle) * 70));
   const ky = Math.max(zone.top + PLAYER_R, Math.min(zone.bottom - PLAYER_R, target.y + Math.sin(angle) * 70));
@@ -1167,8 +1175,8 @@ function renderLoop(now) {
   dashTrails.forEach(d => {
     ctx.save();
     ctx.globalAlpha = Math.max(0, d.life * 1.6);
-    const maxSize = d.isHost ? 96 : 64;
-    const im = imgs[d.char];
+    const maxSize = d.isHost ? HOST_CHAR_SIZE : CHAL_CHAR_SIZE;
+    const im = imgs[d.char || "tannong"];
     if (im && im.ok && im.naturalWidth > 0 && im.naturalHeight > 0) {
       const ratio = im.naturalWidth / im.naturalHeight;
       let dw = maxSize, dh = maxSize;
@@ -1183,7 +1191,7 @@ function renderLoop(now) {
     ctx.restore();
   });
 
-  // 무기 예고 원 / 스폰 (76x76 확대)
+  // 무기 예고 원 / 바닥 스폰 (노란 원은 작게, 무기 이미지만 캐릭터의 1.2배)
   if (room && room.weapon) {
     const w = room.weapon;
     if (w.state === "warn") {
@@ -1204,20 +1212,22 @@ function renderLoop(now) {
       ctx.stroke();
       ctx.restore();
     } else if (w.state === "spawned") {
-      const popScale = 1 + Math.sin(weaponSpawnAnim * Math.PI) * 0.6;
-      const bounceY = -Math.sin(weaponSpawnAnim * Math.PI) * 28;
+      const popScale = 1 + Math.sin(weaponSpawnAnim * Math.PI) * 0.5;
+      const bounceY = -Math.sin(weaponSpawnAnim * Math.PI) * 24;
+      const wSize = Math.round(CHAL_CHAR_SIZE * 1.2); // 77px (캐릭터의 1.2배)
       ctx.save();
       ctx.translate(w.x, w.y + bounceY);
       ctx.scale(popScale, popScale);
+      // 노란색 테두리 원은 적당한 크기로 고정
       ctx.beginPath();
-      ctx.arc(0, 0, 52, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(250,204,21,0.32)";
+      ctx.arc(0, 0, 32, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(250,204,21,0.28)";
       ctx.fill();
-      const wi = imgs[w.type];
+      const wi = imgs[w.type || "w1"];
       if (wi && wi.ok) {
-        ctx.drawImage(wi, -38, -38, 76, 76);
+        ctx.drawImage(wi, -wSize / 2, -wSize / 2, wSize, wSize);
       } else {
-        ctx.font = "56px sans-serif";
+        ctx.font = "54px sans-serif";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText(weaponEmoji[w.type] || "⚔️", 0, 0);
       }
@@ -1259,7 +1269,8 @@ function renderLoop(now) {
     drawPlayer(
       isMe ? localMe.x : interp.host.x,
       isMe ? localMe.y : interp.host.y,
-      room.host, true
+      room.host, true,
+      isMe ? localMe.angle : (room.host.angle || 0)
     );
   }
   if (room && room.challenger) {
@@ -1267,7 +1278,8 @@ function renderLoop(now) {
     drawPlayer(
       isMe ? localMe.x : interp.challenger.x,
       isMe ? localMe.y : interp.challenger.y,
-      room.challenger, false
+      room.challenger, false,
+      isMe ? localMe.angle : (room.challenger.angle || Math.PI)
     );
   }
 
@@ -1279,8 +1291,8 @@ function renderLoop(now) {
     ctx.fillStyle = f.color;
     ctx.strokeStyle = "#000";
     ctx.lineWidth = 3;
-    ctx.strokeText(f.text, f.x, f.y);
-    ctx.fillText(f.text, f.x, f.y);
+    ctx.strokeText(f.text || "", f.x, f.y);
+    ctx.fillText(f.text || "", f.x, f.y);
     ctx.restore();
   });
 
@@ -1288,7 +1300,7 @@ function renderLoop(now) {
   if (inGame) rafId = requestAnimationFrame(renderLoop);
 }
 
-function drawPlayer(x, y, p, isHost) {
+function drawPlayer(x, y, p, isHost, facingAngle) {
   const now = Date.now();
   const isInvul = p.invul && now < p.invul;
 
@@ -1312,8 +1324,8 @@ function drawPlayer(x, y, p, isHost) {
   ctx.translate(x, y + bobY);
   ctx.rotate(tilt);
 
-  const maxSize = isHost ? 96 : 64;
-  const im = imgs[p.char];
+  const maxSize = isHost ? HOST_CHAR_SIZE : CHAL_CHAR_SIZE;
+  const im = imgs[p.char || (isHost ? "yangrae" : "tannong")];
   if (im && im.ok && im.naturalWidth > 0 && im.naturalHeight > 0) {
     const ratio = im.naturalWidth / im.naturalHeight;
     let dw = maxSize, dh = maxSize;
@@ -1331,20 +1343,42 @@ function drawPlayer(x, y, p, isHost) {
   }
   ctx.restore();
 
+  // 무기를 들고 있다면 캐릭터의 1.2배 크기로 손(바라보는 앞쪽)에 표시
+  const w = room && room.weapon;
+  if (w && w.state === "held" && w.holder === key) {
+    const handDist = isHost ? 38 : 28;
+    const wx = x + Math.cos(facingAngle) * handDist;
+    const wy = y + bobY + Math.sin(facingAngle) * handDist;
+    const wSize = Math.round(maxSize * 1.2);
+    ctx.save();
+    ctx.translate(wx, wy);
+    ctx.rotate(facingAngle + Math.PI / 4);
+    const wi = imgs[w.type || "w1"];
+    if (wi && wi.ok) {
+      ctx.drawImage(wi, -wSize / 2, -wSize / 2, wSize, wSize);
+    } else {
+      ctx.font = `${Math.round(wSize * 0.7)}px sans-serif`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(weaponEmoji[w.type] || "⚔️", 0, 0);
+    }
+    ctx.restore();
+  }
+
   const topOffset = isHost ? 64 : 50;
+  const displayNick = p.nick || "익명";
   ctx.font = "bold 13px sans-serif";
   ctx.textAlign = "center";
   ctx.fillStyle = "#fff";
   ctx.strokeStyle = "#000";
   ctx.lineWidth = 3;
-  ctx.strokeText(p.nick, x, y - topOffset);
-  ctx.fillText(p.nick, x, y - topOffset);
+  ctx.strokeText(displayNick, x, y - topOffset);
+  ctx.fillText(displayNick, x, y - topOffset);
 
   const maxHp = p.maxHp || (isHost ? 5 : 3);
   const bw = 12, gap = 3;
   const totalW = maxHp * bw + (maxHp - 1) * gap;
   for (let i = 0; i < maxHp; i++) {
-    ctx.fillStyle = i < p.hp ? (isHost ? "#facc15" : "#4ade80") : "rgba(15,23,42,0.8)";
+    ctx.fillStyle = i < (p.hp || 0) ? (isHost ? "#facc15" : "#4ade80") : "rgba(15,23,42,0.8)";
     ctx.fillRect(x - totalW / 2 + i * (bw + gap), y - topOffset + 8, bw, 7);
     ctx.strokeStyle = "#000";
     ctx.lineWidth = 1;
