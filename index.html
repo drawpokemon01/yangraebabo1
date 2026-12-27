@@ -252,11 +252,11 @@ const ARENA_W = 1000, ARENA_H = 600;
 const HOST_SPAWN_X = 110, HOST_SPAWN_Y = 300;
 const CHAL_SPAWN_X = 890, CHAL_SPAWN_Y = 300;
 const PLAYER_R = 26;
-const WEAPON_PICKUP_R = PLAYER_R + 24; // 양래·탄농·촛농 동일 획득 판정
+const WEAPON_PICKUP_R = Math.round((PLAYER_R + 24) * 1.5); // 1.5배 확대 (=75)
 const SPEED = 290;
 const DASH_SPEED = 780, DASH_DUR = 0.16, DASH_CD = 1.6;
-const WEAPON_WARN_TIME = 3.5;
-const WEAPON_SPAWN_TIME = 5.0;
+const WEAPON_WARN_TIME = 1.8;  // 빠른 스폰: 1.8초에 예고
+const WEAPON_SPAWN_TIME = 2.8; // 2.8초에 무기 등장
 const WEAPON_HOLD_TIME = 4.0;
 const ATK_WINDUP = 0.3;
 const ATK_RECOVER = 0.1;
@@ -314,6 +314,7 @@ let queue = {};
 let lastPingMs = 0;
 
 let lastSentX = -1, lastSentY = -1, lastSentAngle = -99;
+let wasChallenger = false; // 부활 자동 재등록 체크용
 
 const localMe = { x: HOST_SPAWN_X, y: HOST_SPAWN_Y, angle: 0, dashT: 0, dashCd: 0, dashDx: 0, dashDy: 0 };
 const interp = {
@@ -321,13 +322,12 @@ const interp = {
   challenger: { x: CHAL_SPAWN_X, y: CHAL_SPAWN_Y, tx: CHAL_SPAWN_X, ty: CHAL_SPAWN_Y }
 };
 
-// 연출 & 애니메이션 상태
 let shakeMag = 0;
 let floatTexts = [];
 let atkTelegraph = null;
-let slashEffects = [];   // 공격 베기 이펙트
-let dashTrails = [];     // 대쉬 잔상 이펙트
-let weaponSpawnAnim = 0; // 무기 등장 팝인 애니메이션
+let slashEffects = [];
+let dashTrails = [];
+let weaponSpawnAnim = 0;
 let prevWeaponState = "idle";
 let localWeaponTimer = 0;
 
@@ -435,6 +435,7 @@ async function joinViewer(charKey) {
   saveNick();
   role = "viewer";
   myChar = charKey;
+  wasChallenger = false;
   localMe.x = CHAL_SPAWN_X; localMe.y = CHAL_SPAWN_Y; localMe.angle = Math.PI;
   lastSentX = -1; lastSentY = -1; lastSentAngle = -99;
   try {
@@ -527,7 +528,7 @@ window.addEventListener("beforeunload", () => {
   }
 });
 
-// ================= 고속 순차 동기화 루프 =================
+// ================= 초고속 순차 동기화 루프 (10ms) =================
 async function syncLoop() {
   if (!inGame) return;
   const t0 = performance.now();
@@ -547,7 +548,6 @@ async function syncLoop() {
       return;
     }
 
-    // 무기 등장 팝인 애니메이션 트리거
     if (room.weapon && room.weapon.state === "spawned" && prevWeaponState !== "spawned") {
       weaponSpawnAnim = 1.0;
     }
@@ -565,6 +565,20 @@ async function syncLoop() {
     const now = Date.now();
     const amIChallenger = (role === "viewer" && room.challenger && room.challenger.id === myId);
 
+    // 탄농/촛농이 죽고 바로 부활 안 되는 버그 해결: 자동 대기열 재등록
+    if (role === "viewer" && room.status === "playing") {
+      if (amIChallenger) {
+        if (!wasChallenger) {
+          localMe.x = CHAL_SPAWN_X; localMe.y = CHAL_SPAWN_Y; localMe.angle = Math.PI;
+          lastSentX = -1; lastSentY = -1; lastSentAngle = -99;
+        }
+        wasChallenger = true;
+      } else if (wasChallenger) {
+        wasChallenger = false;
+        fb(`queue/${myId}`, "PUT", { id: myId, nick: myNick, char: myChar, ping: now, joinedAt: now }).catch(() => {});
+      }
+    }
+
     if (role === "host") {
       hostTick(now);
     }
@@ -572,7 +586,7 @@ async function syncLoop() {
     if (!room.paused && (role === "host" || amIChallenger)) {
       const rx = Math.round(localMe.x);
       const ry = Math.round(localMe.y);
-      const ra = Number(localMe.angle.toFixed(2));
+      const ra = Number(localMe.angle.toFixed(1));
       if (rx !== lastSentX || ry !== lastSentY || ra !== lastSentAngle) {
         lastSentX = rx; lastSentY = ry; lastSentAngle = ra;
         const targetPath = role === "host" ? "room/host" : "room/challenger";
@@ -590,7 +604,7 @@ async function syncLoop() {
   } catch (e) {
     updateNetBadge(-1);
   }
-  if (inGame) syncTimer = setTimeout(syncLoop, 20);
+  if (inGame) syncTimer = setTimeout(syncLoop, 10);
 }
 
 function updateNetBadge(ms) {
@@ -814,16 +828,12 @@ function triggerAttack() {
   atkTelegraph = { x: localMe.x, y: localMe.y, angle: localMe.angle };
 }
 
-// ================= 물리 & 전투 판정 (허공 공격 1회성 소모) =================
+// ================= 물리 & 전투 판정 =================
 async function executeAttackHit() {
   if (!room || !room.weapon) return;
 
-  // 공격 베기 이펙트 생성 (허공에 휘둘러도 표시)
-  slashEffects.push({
-    x: localMe.x, y: localMe.y, angle: localMe.angle, life: 0.22
-  });
+  slashEffects.push({ x: localMe.x, y: localMe.y, angle: localMe.angle, life: 0.22 });
 
-  // 1회성 무기 무조건 소모 (헛방이어도 사라짐)
   localWeaponTimer = 0;
   room.weapon.state = "idle";
   room.weapon.holder = null;
@@ -882,7 +892,6 @@ async function executeAttackHit() {
 
   if (newHp <= 0) {
     if (targetKey === "challenger") {
-      // 스폰킬 방지: 도전자 처치 시 양래도 좌측 끝 스폰 위치로 복귀
       localMe.x = HOST_SPAWN_X;
       localMe.y = HOST_SPAWN_Y;
       localMe.angle = 0;
@@ -952,7 +961,6 @@ function updateLocal(dt) {
 
     if (localMe.dashT > 0) {
       localMe.dashT -= dt;
-      // 대쉬 잔상 생성
       dashTrails.push({
         x: localMe.x, y: localMe.y, char: myChar, isHost: role === "host", life: 0.25
       });
@@ -968,7 +976,7 @@ function updateLocal(dt) {
     localMe.y = Math.max(PLAYER_R, Math.min(ARENA_H - PLAYER_R, localMe.y));
   }
 
-  // 무기 스폰 & 획득 (양래/탄농/촛농 동일 판정 WEAPON_PICKUP_R)
+  // 무기 스폰 (빠른 주기 + 1.5배 획득 판정)
   if (role === "host" && room.challenger && room.weapon) {
     const w = room.weapon;
     if (w.state === "idle") {
@@ -1049,7 +1057,7 @@ function renderLoop(now) {
   ctx.lineWidth = 6;
   ctx.strokeRect(0, 0, ARENA_W, ARENA_H);
 
-  // 대쉬 잔상 렌더링
+  // 대쉬 잔상
   dashTrails.forEach(d => {
     ctx.save();
     ctx.globalAlpha = Math.max(0, d.life * 1.6);
@@ -1069,17 +1077,28 @@ function renderLoop(now) {
     ctx.restore();
   });
 
-  // 무기 예고/스폰 (+ 등장 팝인 애니메이션)
+  // 무기 예고 원 (1.5배 확대 + 펄스 & 회전 점선 애니메이션) / 스폰
   if (room && room.weapon) {
     const w = room.weapon;
     if (w.state === "warn") {
+      const pulse = 1 + Math.sin(now * 0.012) * 0.14;
+      const baseR = 51; // 34 * 1.5
+      ctx.save();
+      ctx.translate(w.x, w.y);
+      // 안쪽 반투명 펄스 원
       ctx.beginPath();
-      ctx.arc(w.x, w.y, 34, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(239,68,68,0.35)";
+      ctx.arc(0, 0, baseR * pulse, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(239,68,68,${0.22 + Math.abs(Math.sin(now * 0.012)) * 0.25})`;
       ctx.fill();
+      // 바깥쪽 회전 점선 테두리
+      ctx.rotate(now * 0.004);
+      ctx.setLineDash([12, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, baseR, 0, Math.PI * 2);
       ctx.strokeStyle = "#ef4444";
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 4;
       ctx.stroke();
+      ctx.restore();
     } else if (w.state === "spawned") {
       const popScale = 1 + Math.sin(weaponSpawnAnim * Math.PI) * 0.6;
       const bounceY = -Math.sin(weaponSpawnAnim * Math.PI) * 28;
@@ -1087,14 +1106,14 @@ function renderLoop(now) {
       ctx.translate(w.x, w.y + bounceY);
       ctx.scale(popScale, popScale);
       ctx.beginPath();
-      ctx.arc(0, 0, 28, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(250,204,21,0.35)";
+      ctx.arc(0, 0, 42, 0, Math.PI * 2); // 1.5배 확대된 획득 아우라
+      ctx.fillStyle = "rgba(250,204,21,0.32)";
       ctx.fill();
       const wi = imgs[w.type];
       if (wi && wi.ok) {
-        ctx.drawImage(wi, -24, -24, 48, 48);
+        ctx.drawImage(wi, -26, -26, 52, 52);
       } else {
-        ctx.font = "34px sans-serif";
+        ctx.font = "38px sans-serif";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText(weaponEmoji[w.type] || "⚔️", 0, 0);
       }
@@ -1114,7 +1133,7 @@ function renderLoop(now) {
     ctx.restore();
   }
 
-  // 공격 베기(Slash) 이펙트 애니메이션
+  // 공격 베기 이펙트
   slashEffects.forEach(s => {
     const p = 1 - s.life / 0.22;
     ctx.save();
