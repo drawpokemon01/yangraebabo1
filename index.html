@@ -291,7 +291,7 @@ const localMe = { x: HOST_SPAWN_X, y: HOST_SPAWN_Y, angle: 0, dashT: 0, dashCd: 
 const interp = { host: { x: HOST_SPAWN_X, y: HOST_SPAWN_Y, tx: HOST_SPAWN_X, ty: HOST_SPAWN_Y }, challenger: { x: CHAL_SPAWN_X, y: CHAL_SPAWN_Y, tx: CHAL_SPAWN_X, ty: CHAL_SPAWN_Y } };
 const bossCd = { shockwave: 0, charge: 0, bossDash: 0, rage: 0 };
 let bossRageLeft = 0, pendingBossSkill = null, lastCam = { scale: 1, ox: 0, oy: 0 };
-let shakeMag = 0, floatTexts = [], atkTelegraph = null, slashEffects = [], dashTrails = [], weaponSpawnAnim = 0, prevWeaponState = "idle", localWeaponTimer = 0;
+let shakeMag = 0, floatTexts = [], atkTelegraph = null, slashEffects = [], weaponSpawnAnim = 0, prevWeaponState = "idle", localWeaponTimer = 0;
 const keys = {}, joy = { active: false, id: null, dx: 0, dy: 0, cx: 0, cy: 0 };
 let localAtkState = "idle", localAtkTimer = 0;
 const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
@@ -496,12 +496,30 @@ async function applyBossSkillDamage(sk) {
   const tgts = Object.values(room.players).filter(p => p?.alive && p.id !== room.bossId); let ac = 0;
   for (const t of tgts) {
     const dx = t.x - sk.x, dy = t.y - sk.y, d = Math.hypot(dx, dy); let hit = false;
-    if (sk.type === "shockwave") { let df = Math.atan2(dy, dx) - sk.angle; while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2; if (d <= 300 && Math.abs(df) <= Math.PI / 3) hit = true; }
-    else { const c = Math.cos(-sk.angle), s = Math.sin(-sk.angle), lx = dx * c - dy * s, ly = dx * s + dy * c; if (sk.type === "charge" ? (lx >= 0 && lx <= 380 && Math.abs(ly) <= PLAYER_R * 1.68) : (lx >= 0 && lx <= 180 && Math.abs(ly) <= PLAYER_R * 1.4)) hit = true; }
-    if (hit) { t.hp = Math.max(0, (t.hp || 1) - 1); t.alive = t.hp > 0; fb(`room/players/${t.id}`, "PATCH", { hp: t.hp, alive: t.alive }).catch(() => {}); }
+    if (sk.type === "shockwave") {
+      let df = Math.atan2(dy, dx) - sk.angle;
+      while (df > Math.PI) df -= Math.PI * 2;
+      while (df < -Math.PI) df += Math.PI * 2;
+      if (d <= 420 && Math.abs(df) <= Math.PI / 3) hit = true;
+    } else {
+      const c = Math.cos(-sk.angle), s = Math.sin(-sk.angle), lx = dx * c - dy * s, ly = dx * s + dy * c;
+      if (sk.type === "charge") {
+        if (lx >= 0 && lx <= 532 && Math.abs(ly) <= PLAYER_R * 1.68 * 1.4) hit = true;
+      } else {
+        if (lx >= 0 && lx <= 252 && Math.abs(ly) <= PLAYER_R * 1.4 * 1.4) hit = true;
+      }
+    }
+    if (hit) {
+      t.hp = Math.max(0, (t.hp || 1) - 1); t.alive = t.hp > 0;
+      fb(`room/players/${t.id}`, "PATCH", { hp: t.hp, alive: t.alive }).catch(() => {});
+    }
     if (t.alive) ac++;
   }
-  if (sk.type !== "shockwave") { const st = sk.type === "charge" ? 260 : 140; localMe.x = Math.max(PLAYER_R, Math.min(ARENA_W - PLAYER_R, localMe.x + Math.cos(sk.angle) * st)); localMe.y = Math.max(PLAYER_R, Math.min(ARENA_H - PLAYER_R, localMe.y + Math.sin(sk.angle) * st)); }
+  if (sk.type !== "shockwave") {
+    const st = sk.type === "charge" ? 364 : 196;
+    localMe.x = Math.max(PLAYER_R, Math.min(ARENA_W - PLAYER_R, localMe.x + Math.cos(sk.angle) * st));
+    localMe.y = Math.max(PLAYER_R, Math.min(ARENA_H - PLAYER_R, localMe.y + Math.sin(sk.angle) * st));
+  }
   if (!ac && tgts.length) await fb("room", "PATCH", { status: "ended", winner: "boss", winText: "보스가 모든 도전자를 처치했습니다!" });
 }
 window.addEventListener("keydown", e => { initAudio(); keys[e.code] = true; if (amIBoss()) { if (e.code === "Digit1") useBossSkill("shockwave"); if (e.code === "Digit2") useBossSkill("charge"); if (e.code === "Digit3") useBossSkill("bossDash"); if (e.code === "Digit4" || e.code === "ShiftLeft") useBossSkill("rage"); return; } if (e.code === "Space") { e.preventDefault(); triggerAttack(); } if (e.code === "ShiftLeft" || e.code === "ShiftRight") triggerDash(); });
@@ -586,7 +604,13 @@ function renderLoop(now) {
   const mode = getCurMode(), isWide = (mode === "team" || mode === "boss"), zone = getZone(), tLeft = getTimeLeft();
   ctx.save(); ctx.fillStyle = "#064e3b"; ctx.fillRect(0, 0, cv.width, cv.height);
   let scale, camX = ARENA_W / 2, camY = ARENA_H / 2;
-  if (isWide) { scale = Math.max(cv.width / ARENA_W, cv.height / ARENA_H) * 1.15; const hvw = (cv.width / 2) / scale, hvh = (cv.height / 2) / scale; if (hvw < ARENA_W / 2) camX = Math.max(hvw, Math.min(ARENA_W - hvw, localMe.x)); if (hvh < ARENA_H / 2) camY = Math.max(hvh, Math.min(ARENA_H - hvh, localMe.y)); } else scale = Math.min(cv.width / ARENA_W, cv.height / ARENA_H);
+  if (isWide) {
+    scale = Math.max(cv.width / ARENA_W, cv.height / ARENA_H) * 1.15;
+    camX = localMe.x;
+    camY = localMe.y;
+  } else {
+    scale = Math.min(cv.width / ARENA_W, cv.height / ARENA_H);
+  }
   const ox = cv.width / 2 - camX * scale + (Math.random() - 0.5) * shakeMag, oy = cv.height / 2 - camY * scale + (Math.random() - 0.5) * shakeMag;
   lastCam.scale = scale; lastCam.ox = ox; lastCam.oy = oy; ctx.translate(ox, oy); ctx.scale(scale, scale);
   const curBg = mode === "team" ? imgs.bgTeam : (mode === "boss" ? imgs.bgBoss : imgs.bg);
@@ -594,12 +618,44 @@ function renderLoop(now) {
   if (mode !== "boss" && zone.shrinking) { ctx.fillStyle = "rgba(185,28,28,.38)"; ctx.fillRect(0, 0, ARENA_W, zone.top); ctx.fillRect(0, zone.bottom, ARENA_W, ARENA_H - zone.bottom); ctx.fillRect(0, zone.top, zone.left, zone.height); ctx.fillRect(zone.right, zone.top, ARENA_W - zone.right, zone.height); ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 5; ctx.strokeRect(zone.left, zone.top, zone.width, zone.height); }
   ctx.save(); ctx.font = "900 110px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "rgba(255,255,255,.22)"; ctx.fillText(mode === "normal" ? Math.ceil(tLeft).toString() : `${tLeft}s`, ARENA_W / 2, ARENA_H / 2); ctx.restore();
   if (room?.bossSkill && Date.now() < room.bossSkill.hitTs) {
-    const sk = room.bossSkill, bl = Math.floor(Date.now() / 120) % 2 === 0 ? 0.48 : 0.18; ctx.save(); ctx.fillStyle = `rgba(239,68,68,${bl})`; ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 4;
-    if (sk.type === "shockwave") { ctx.beginPath(); ctx.moveTo(sk.x, sk.y); ctx.arc(sk.x, sk.y, 300, sk.angle - Math.PI / 3, sk.angle + Math.PI / 3); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-    else if (sk.type === "charge") { ctx.translate(sk.x, sk.y); ctx.rotate(sk.angle); const h = PLAYER_R * 2.4; ctx.fillRect(0, -h / 2, 380, h); ctx.strokeRect(0, -h / 2, 380, h); }
-    else { ctx.translate(sk.x, sk.y); ctx.rotate(sk.angle); ctx.fillRect(0, -PLAYER_R, 180, PLAYER_R * 2); ctx.strokeRect(0, -PLAYER_R, 180, PLAYER_R * 2); }
+    const sk = room.bossSkill, bl = Math.floor(Date.now() / 120) % 2 === 0 ? 0.48 : 0.18;
+    ctx.save(); ctx.fillStyle = `rgba(239,68,68,${bl})`; ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 4;
+    if (sk.type === "shockwave") {
+      ctx.beginPath(); ctx.moveTo(sk.x, sk.y);
+      ctx.arc(sk.x, sk.y, 420, sk.angle - Math.PI / 3, sk.angle + Math.PI / 3);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (sk.type === "charge") {
+      ctx.translate(sk.x, sk.y); ctx.rotate(sk.angle);
+      const h = PLAYER_R * 2.4 * 1.4;
+      ctx.fillRect(0, -h / 2, 532, h); ctx.strokeRect(0, -h / 2, 532, h);
+    } else {
+      ctx.translate(sk.x, sk.y); ctx.rotate(sk.angle);
+      const h = PLAYER_R * 2 * 1.4;
+      ctx.fillRect(0, -h / 2, 252, h); ctx.strokeRect(0, -h / 2, 252, h);
+    }
     ctx.restore();
   }
+  if (room?.weapon?.state === "held") {
+    const myKey = role === "host" ? "host" : "challenger";
+    if ((room.weapon.holder === myKey || room.weapon.holder === myId) && !amIBoss()) {
+      ctx.save(); ctx.translate(localMe.x, localMe.y); ctx.beginPath(); ctx.moveTo(0, 0);
+      ctx.arc(0, 0, ATK_RANGE, localMe.angle - 0.78, localMe.angle + 0.78);
+      ctx.closePath(); ctx.fillStyle = "rgba(250,204,21,.22)"; ctx.fill();
+      ctx.strokeStyle = "rgba(250,204,21,.75)"; ctx.lineWidth = 2.5; ctx.setLineDash([8, 6]); ctx.stroke(); ctx.restore();
+    }
+  }
+  if (atkTelegraph) {
+    ctx.save(); ctx.translate(atkTelegraph.x, atkTelegraph.y); ctx.beginPath(); ctx.moveTo(0, 0);
+    ctx.arc(0, 0, ATK_RANGE, atkTelegraph.angle - 0.78, atkTelegraph.angle + 0.78);
+    ctx.closePath(); ctx.fillStyle = "rgba(250,204,21,.45)"; ctx.fill();
+    ctx.strokeStyle = "#facc15"; ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
+  }
+  slashEffects.forEach(s => {
+    ctx.save(); ctx.globalAlpha = Math.max(0, s.life / 0.22); ctx.translate(s.x, s.y); ctx.beginPath(); ctx.moveTo(0, 0);
+    ctx.arc(0, 0, ATK_RANGE, s.angle - 0.85, s.angle + 0.85);
+    ctx.closePath(); ctx.fillStyle = "rgba(255,255,255,.65)"; ctx.fill();
+    ctx.strokeStyle = "#fef08a"; ctx.lineWidth = 6; ctx.stroke(); ctx.restore();
+  });
   if (room?.weapon) {
     const w = room.weapon;
     if (w.state === "warn") { ctx.save(); ctx.translate(w.x, w.y); ctx.beginPath(); ctx.arc(0, 0, 51 * (1 + Math.sin(now * 0.012) * 0.14), 0, Math.PI * 2); ctx.fillStyle = "rgba(239,68,68,.28)"; ctx.fill(); ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 4; ctx.setLineDash([12, 8]); ctx.stroke(); ctx.restore(); }
@@ -615,17 +671,45 @@ function renderLoop(now) {
 }
 function drawPlayer(x, y, p, isHost, facingAngle, borderColor, isBoss) {
   const now = Date.now(), isWide = (getCurMode() === "team" || getCurMode() === "boss"), base = isHost ? HOST_CHAR_SIZE : CHAL_CHAR_SIZE, ms = isBoss ? base * 5 : (isWide ? base * 0.6 : base);
-  if (borderColor) { ctx.save(); ctx.beginPath(); ctx.arc(x, y, ms * 0.48, 0, Math.PI * 2); ctx.strokeStyle = borderColor; ctx.lineWidth = isBoss ? 14 : 7; ctx.stroke(); ctx.restore(); }
   ctx.save(); ctx.globalAlpha = (p.invul && now < p.invul && Math.floor(now / 80) % 2 === 0) ? 0.4 : 1.0; ctx.translate(x, y);
   const im = imgs[p.char || (isHost ? "yangrae" : "tannong")];
-  if (im?.ok && im.naturalWidth > 0) { const r = im.naturalWidth / im.naturalHeight; let dw = ms, dh = ms; if (r >= 1) dh = ms / r; else dw = ms * r; ctx.drawImage(im, -dw / 2, -dh / 2, dw, dh); }
-  else { ctx.beginPath(); ctx.arc(0, 0, PLAYER_R * (isBoss ? 5 : (isWide ? 0.6 : 1)), 0, Math.PI * 2); ctx.fillStyle = isHost ? "#e11d48" : "#38bdf8"; ctx.fill(); }
+  if (im?.ok && im.naturalWidth > 0) {
+    const r = im.naturalWidth / im.naturalHeight; let dw = ms, dh = ms; if (r >= 1) dh = ms / r; else dw = ms * r;
+    if (borderColor) {
+      const o = isBoss ? 6 : 3.5; ctx.save(); ctx.shadowColor = borderColor; ctx.shadowBlur = isBoss ? 10 : 6;
+      [[-o,0],[o,0],[0,-o],[0,o],[-o,-o],[o,-o],[-o,o],[o,o]].forEach(([ox, oy]) => {
+        ctx.drawImage(im, -dw / 2 + ox, -dh / 2 + oy, dw, dh);
+      });
+      ctx.restore();
+    }
+    ctx.drawImage(im, -dw / 2, -dh / 2, dw, dh);
+  } else {
+    ctx.beginPath(); ctx.arc(0, 0, PLAYER_R * (isBoss ? 5 : (isWide ? 0.6 : 1)), 0, Math.PI * 2);
+    ctx.fillStyle = isHost ? "#e11d48" : "#38bdf8"; ctx.fill();
+    if (borderColor) { ctx.strokeStyle = borderColor; ctx.lineWidth = isBoss ? 10 : 5; ctx.stroke(); }
+  }
   ctx.restore();
   const w = room?.weapon, k = isHost ? "host" : "challenger";
-  if (w?.state === "held" && (w.holder === k || w.holder === p.id)) { const wx = x + Math.cos(facingAngle) * ms * 0.45, wy = y + Math.sin(facingAngle) * ms * 0.45, ws = Math.round(ms * 0.9); ctx.save(); ctx.translate(wx, wy); ctx.rotate(facingAngle + Math.PI / 4); const wi = imgs[w.type || "w1"]; if (wi?.ok) ctx.drawImage(wi, -ws / 2, -ws / 2, ws, ws); else { ctx.font = "32px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(weaponEmoji[w.type] || "⚔️", 0, 0); } ctx.restore(); }
+  if (w?.state === "held" && (w.holder === k || w.holder === p.id)) {
+    const wx = x + Math.cos(facingAngle) * ms * 0.45, wy = y + Math.sin(facingAngle) * ms * 0.45, ws = Math.round(ms * 0.9);
+    ctx.save(); ctx.translate(wx, wy); ctx.rotate(facingAngle + Math.PI / 4);
+    const wi = imgs[w.type || "w1"];
+    if (wi?.ok) ctx.drawImage(wi, -ws / 2, -ws / 2, ws, ws);
+    else { ctx.font = "32px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(weaponEmoji[w.type] || "⚔️", 0, 0); }
+    ctx.restore();
+  }
   const to = isBoss ? (ms * 0.56) : (isWide ? (isHost ? 56 : 44) : (isHost ? 78 : 60));
-  ctx.font = `900 ${isWide ? 25 : 18}px sans-serif`; ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = isWide ? 5 : 4; ctx.lineJoin = "round"; ctx.strokeText(p.nick || "익명", x, y - to); ctx.fillText(p.nick || "익명", x, y - to);
-  if (!isBoss) { const mh = p.maxHp || (isHost ? 5 : 3), bw = 13, gap = 3, tw = mh * bw + (mh - 1) * gap; for (let i = 0; i < mh; i++) { ctx.fillStyle = i < (p.hp || 0) ? (isHost ? "#facc15" : "#4ade80") : "rgba(15,23,42,.8)"; ctx.fillRect(x - tw / 2 + i * (bw + gap), y - to + 8, bw, 8); ctx.strokeStyle = "#000"; ctx.lineWidth = 1.5; ctx.strokeRect(x - tw / 2 + i * (bw + gap), y - to + 8, bw, 8); } }
+  ctx.font = `900 ${isWide ? 25 : 18}px sans-serif`; ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = isWide ? 5 : 4; ctx.lineJoin = "round";
+  ctx.strokeText(p.nick || "익명", x, y - to); ctx.fillText(p.nick || "익명", x, y - to);
+  if (!isBoss) {
+    const mh = p.maxHp || (isHost ? 5 : 3), bw = 13, gap = 3, tw = mh * bw + (mh - 1) * gap;
+    for (let i = 0; i < mh; i++) {
+      ctx.fillStyle = i < (p.hp || 0) ? (isHost ? "#facc15" : "#4ade80") : "rgba(15,23,42,.8)";
+      ctx.fillRect(x - tw / 2 + i * (bw + gap), y - to + 8, bw, 8);
+      ctx.strokeStyle = "#000"; ctx.lineWidth = 1.5;
+      ctx.strokeRect(x - tw / 2 + i * (bw + gap), y - to + 8, bw, 8);
+    }
+  }
 }
 </script>
 </body>
