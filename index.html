@@ -249,9 +249,9 @@
 // ================= 설정 & 상수 =================
 const DB_URL = "https://yangraebabo2-default-rtdb.firebaseio.com";
 const ARENA_W = 1000, ARENA_H = 600;
-const ROUND_TIME = 30;       // 라운드 카운트다운 30초
-const SHRINK_START = 15;     // 15초 이하부터 맵 축소 시작
-const MAX_SHRINK_RATIO = 0.34; // 최대 34%까지 안쪽으로 축소
+const ROUND_TIME = 30;
+const SHRINK_START = 15;
+const MAX_SHRINK_RATIO = 0.58; // 최대 58%까지 안쪽으로 축소 (더 좁아짐)
 const HOST_SPAWN_X = 110, HOST_SPAWN_Y = 300;
 const CHAL_SPAWN_X = 890, CHAL_SPAWN_Y = 300;
 const PLAYER_R = 26;
@@ -319,6 +319,9 @@ let lastPingMs = 0;
 let lastSentX = -1, lastSentY = -1, lastSentAngle = -99;
 let wasChallenger = false;
 
+let localRoundLeft = ROUND_TIME;
+let lastRoundStart = 0;
+
 const localMe = { x: HOST_SPAWN_X, y: HOST_SPAWN_Y, angle: 0, dashT: 0, dashCd: 0, dashDx: 0, dashDy: 0 };
 const interp = {
   host: { x: HOST_SPAWN_X, y: HOST_SPAWN_Y, tx: HOST_SPAWN_X, ty: HOST_SPAWN_Y },
@@ -347,10 +350,10 @@ resize();
 
 // ================= 라운드 시간 & 축소 맵 계산 =================
 function getTimeLeft() {
-  if (!room || !room.challenger || !room.roundStart) return ROUND_TIME;
-  const elapsed = (Date.now() - room.roundStart) / 1000;
-  return Math.max(0, ROUND_TIME - elapsed);
+  if (!room || !room.challenger) return ROUND_TIME;
+  return Math.max(0, localRoundLeft);
 }
+
 function getZone(timeLeft) {
   let shrink = 0;
   if (timeLeft <= SHRINK_START) {
@@ -432,6 +435,8 @@ async function createHostRoom() {
   myChar = "yangrae";
   localMe.x = HOST_SPAWN_X; localMe.y = HOST_SPAWN_Y; localMe.angle = 0;
   localWeaponTimer = 0;
+  localRoundLeft = ROUND_TIME;
+  lastRoundStart = 0;
   lastSentX = -1; lastSentY = -1; lastSentAngle = -99;
   const now = Date.now();
 
@@ -465,6 +470,8 @@ async function joinViewer(charKey) {
   role = "viewer";
   myChar = charKey;
   wasChallenger = false;
+  localRoundLeft = ROUND_TIME;
+  lastRoundStart = 0;
   localMe.x = CHAL_SPAWN_X; localMe.y = CHAL_SPAWN_Y; localMe.angle = Math.PI;
   lastSentX = -1; lastSentY = -1; lastSentAngle = -99;
   try {
@@ -688,7 +695,6 @@ async function hostTick(now) {
       addFloat(CHAL_SPAWN_X, CHAL_SPAWN_Y - 40, "너 임차! -1 HP", "#f87171");
     }
 
-    // 다음 상대 등장 시 양래·도전자 양쪽 끝 스폰 + 맵 원상태 + 30초 카운트 재시작
     localMe.x = HOST_SPAWN_X;
     localMe.y = HOST_SPAWN_Y;
     localMe.angle = 0;
@@ -949,7 +955,6 @@ async function executeAttackHit() {
 
   if (newHp <= 0) {
     if (targetKey === "challenger") {
-      // 도전자 처치: 맵 원상태 + 양쪽 스폰 복귀 + 30초 카운트 재시작
       localMe.x = HOST_SPAWN_X;
       localMe.y = HOST_SPAWN_Y;
       localMe.angle = 0;
@@ -983,6 +988,18 @@ async function executeAttackHit() {
 
 function updateLocal(dt) {
   if (!room || room.paused) return;
+
+  // 라운드 타이머 실시간 감소 (새 라운드 시작 시 30초로 리셋)
+  if (room.challenger) {
+    if (room.roundStart && room.roundStart !== lastRoundStart) {
+      lastRoundStart = room.roundStart;
+      localRoundLeft = ROUND_TIME;
+    }
+    localRoundLeft = Math.max(0, localRoundLeft - dt);
+  } else {
+    localRoundLeft = ROUND_TIME;
+  }
+
   const amIChallenger = (role === "viewer" && room.challenger && room.challenger.id === myId);
   const isActive = (role === "host") || amIChallenger;
   const timeLeft = getTimeLeft();
@@ -1032,7 +1049,6 @@ function updateLocal(dt) {
       localMe.angle = Math.atan2(dy, dx);
     }
 
-    // 축소된 맵(zone) 경계 안쪽으로 이동 제한
     localMe.x = Math.max(zone.left + PLAYER_R, Math.min(zone.right - PLAYER_R, localMe.x));
     localMe.y = Math.max(zone.top + PLAYER_R, Math.min(zone.bottom - PLAYER_R, localMe.y));
   }
@@ -1121,7 +1137,6 @@ function renderLoop(now) {
     ctx.fillRect(0, 0, ARENA_W, ARENA_H);
   }
 
-  // 축소된 바깥 영역 어둡게 처리 & 경계선 표시
   if (zone.shrinking) {
     ctx.fillStyle = "rgba(185, 28, 28, 0.38)";
     ctx.fillRect(0, 0, ARENA_W, zone.top);
@@ -1137,7 +1152,7 @@ function renderLoop(now) {
     ctx.strokeRect(0, 0, ARENA_W, ARENA_H);
   }
 
-  // 맵 중앙 투명한 회색 타이머 (30초 -> 15초 이하 축소 표시)
+  // 맵 중앙 투명한 회색 타이머
   ctx.save();
   ctx.font = "900 130px sans-serif";
   ctx.textAlign = "center";
@@ -1168,7 +1183,7 @@ function renderLoop(now) {
     ctx.restore();
   });
 
-  // 무기 예고 원 (1.5배 + 펄스 & 회전 점선) / 스폰
+  // 무기 예고 원 / 스폰 (76x76 확대)
   if (room && room.weapon) {
     const w = room.weapon;
     if (w.state === "warn") {
@@ -1195,14 +1210,14 @@ function renderLoop(now) {
       ctx.translate(w.x, w.y + bounceY);
       ctx.scale(popScale, popScale);
       ctx.beginPath();
-      ctx.arc(0, 0, 42, 0, Math.PI * 2);
+      ctx.arc(0, 0, 52, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(250,204,21,0.32)";
       ctx.fill();
       const wi = imgs[w.type];
       if (wi && wi.ok) {
-        ctx.drawImage(wi, -26, -26, 52, 52);
+        ctx.drawImage(wi, -38, -38, 76, 76);
       } else {
-        ctx.font = "38px sans-serif";
+        ctx.font = "56px sans-serif";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText(weaponEmoji[w.type] || "⚔️", 0, 0);
       }
@@ -1277,12 +1292,25 @@ function drawPlayer(x, y, p, isHost) {
   const now = Date.now();
   const isInvul = p.invul && now < p.invul;
 
+  if (!drawPlayer.lastPos) drawPlayer.lastPos = {};
+  const key = isHost ? "host" : "challenger";
+  const prev = drawPlayer.lastPos[key] || { x, y, moveT: 0 };
+  const moved = Math.hypot(x - prev.x, y - prev.y) > 0.4;
+  const moveT = moved ? prev.moveT + 1 : 0;
+  drawPlayer.lastPos[key] = { x, y, moveT };
+
+  const tilt = moved ? Math.sin(now * 0.018) * 0.18 : 0;
+  const bobY = moved ? -Math.abs(Math.sin(now * 0.018)) * 4 : 0;
+
   ctx.save();
   if (isInvul && Math.floor(now / 80) % 2 === 0) {
     ctx.globalAlpha = 0.4;
   } else {
     ctx.globalAlpha = 1.0;
   }
+
+  ctx.translate(x, y + bobY);
+  ctx.rotate(tilt);
 
   const maxSize = isHost ? 96 : 64;
   const im = imgs[p.char];
@@ -1294,10 +1322,10 @@ function drawPlayer(x, y, p, isHost) {
     } else {
       dw = maxSize * ratio;
     }
-    ctx.drawImage(im, x - dw / 2, y - dh / 2, dw, dh);
+    ctx.drawImage(im, -dw / 2, -dh / 2, dw, dh);
   } else {
     ctx.beginPath();
-    ctx.arc(x, y, PLAYER_R, 0, Math.PI * 2);
+    ctx.arc(0, 0, PLAYER_R, 0, Math.PI * 2);
     ctx.fillStyle = isHost ? "#e11d48" : "#38bdf8";
     ctx.fill();
   }
