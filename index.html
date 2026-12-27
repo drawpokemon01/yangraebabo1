@@ -249,14 +249,17 @@
 // ================= 설정 & 상수 =================
 const DB_URL = "https://yangraebabo2-default-rtdb.firebaseio.com";
 const ARENA_W = 1000, ARENA_H = 600;
+const ROUND_TIME = 30;       // 라운드 카운트다운 30초
+const SHRINK_START = 15;     // 15초 이하부터 맵 축소 시작
+const MAX_SHRINK_RATIO = 0.34; // 최대 34%까지 안쪽으로 축소
 const HOST_SPAWN_X = 110, HOST_SPAWN_Y = 300;
 const CHAL_SPAWN_X = 890, CHAL_SPAWN_Y = 300;
 const PLAYER_R = 26;
 const WEAPON_PICKUP_R = Math.round((PLAYER_R + 24) * 1.5); // 1.5배 확대 (=75)
 const SPEED = 290;
 const DASH_SPEED = 780, DASH_DUR = 0.16, DASH_CD = 1.6;
-const WEAPON_WARN_TIME = 1.8;  // 빠른 스폰: 1.8초에 예고
-const WEAPON_SPAWN_TIME = 2.8; // 2.8초에 무기 등장
+const WEAPON_WARN_TIME = 1.8;
+const WEAPON_SPAWN_TIME = 2.8;
 const WEAPON_HOLD_TIME = 4.0;
 const ATK_WINDUP = 0.3;
 const ATK_RECOVER = 0.1;
@@ -314,7 +317,7 @@ let queue = {};
 let lastPingMs = 0;
 
 let lastSentX = -1, lastSentY = -1, lastSentAngle = -99;
-let wasChallenger = false; // 부활 자동 재등록 체크용
+let wasChallenger = false;
 
 const localMe = { x: HOST_SPAWN_X, y: HOST_SPAWN_Y, angle: 0, dashT: 0, dashCd: 0, dashDx: 0, dashDy: 0 };
 const interp = {
@@ -341,6 +344,31 @@ const ctx = cv.getContext("2d");
 function resize() { cv.width = window.innerWidth; cv.height = window.innerHeight; }
 window.addEventListener("resize", resize);
 resize();
+
+// ================= 라운드 시간 & 축소 맵 계산 =================
+function getTimeLeft() {
+  if (!room || !room.challenger || !room.roundStart) return ROUND_TIME;
+  const elapsed = (Date.now() - room.roundStart) / 1000;
+  return Math.max(0, ROUND_TIME - elapsed);
+}
+function getZone(timeLeft) {
+  let shrink = 0;
+  if (timeLeft <= SHRINK_START) {
+    const progress = (SHRINK_START - timeLeft) / SHRINK_START;
+    shrink = Math.max(0, Math.min(1, progress)) * MAX_SHRINK_RATIO;
+  }
+  const padX = (ARENA_W / 2) * shrink;
+  const padY = (ARENA_H / 2) * shrink;
+  return {
+    left: padX,
+    right: ARENA_W - padX,
+    top: padY,
+    bottom: ARENA_H - padY,
+    width: ARENA_W - padX * 2,
+    height: ARENA_H - padY * 2,
+    shrinking: shrink > 0.001
+  };
+}
 
 // ================= UI 헬퍼 =================
 function saveNick() {
@@ -414,6 +442,7 @@ async function createHostRoom() {
     paused: false,
     augChoices: null,
     winner: null,
+    roundStart: now,
     augs: { shield: false, doubleDmg: false, missRate: 0, nextImcha: false },
     weapon: { state: "idle", type: "w1", x: 500, y: 300, timer: 0, holder: null, holdLeft: 0 },
     host: { id: myId, nick: myNick, char: "yangrae", x: HOST_SPAWN_X, y: HOST_SPAWN_Y, angle: 0, hp: 3, maxHp: 5, invul: 0, ping: now },
@@ -565,7 +594,7 @@ async function syncLoop() {
     const now = Date.now();
     const amIChallenger = (role === "viewer" && room.challenger && room.challenger.id === myId);
 
-    // 탄농/촛농이 죽고 바로 부활 안 되는 버그 해결: 자동 대기열 재등록
+    // 탄농/촛농 자동 대기열 재등록 (혼자일 때 관전 고착 방지)
     if (role === "viewer" && room.status === "playing") {
       if (amIChallenger) {
         if (!wasChallenger) {
@@ -573,9 +602,13 @@ async function syncLoop() {
           lastSentX = -1; lastSentY = -1; lastSentAngle = -99;
         }
         wasChallenger = true;
-      } else if (wasChallenger) {
-        wasChallenger = false;
-        fb(`queue/${myId}`, "PUT", { id: myId, nick: myNick, char: myChar, ping: now, joinedAt: now }).catch(() => {});
+      } else {
+        if (wasChallenger || !queue[myId]) {
+          wasChallenger = false;
+          const reEntry = { id: myId, nick: myNick, char: myChar, ping: now, joinedAt: now };
+          queue[myId] = reEntry;
+          fb(`queue/${myId}`, "PUT", reEntry).catch(() => {});
+        }
       }
     }
 
@@ -631,6 +664,18 @@ async function hostTick(now) {
     room.challenger = null;
   }
 
+  // 도전자가 비어 있고 게임이 진행 중일 때는 즉시 최신 queue 확인
+  if (!room.challenger && aliveQueue.length === 0 && !room.paused && room.status === "playing") {
+    const freshQ = await fb("queue", "GET").catch(() => null);
+    if (freshQ) {
+      queue = freshQ;
+      for (const [qid, q] of Object.entries(queue)) {
+        if (q && now - (q.ping || 0) <= GHOST_TIMEOUT_MS) aliveQueue.push(q);
+      }
+      aliveQueue.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+    }
+  }
+
   if (!room.challenger && aliveQueue.length > 0 && !room.paused && room.status === "playing") {
     const next = aliveQueue[0];
     await fb(`queue/${next.id}`, "DELETE");
@@ -643,12 +688,23 @@ async function hostTick(now) {
       addFloat(CHAL_SPAWN_X, CHAL_SPAWN_Y - 40, "너 임차! -1 HP", "#f87171");
     }
 
+    // 다음 상대 등장 시 양래·도전자 양쪽 끝 스폰 + 맵 원상태 + 30초 카운트 재시작
+    localMe.x = HOST_SPAWN_X;
+    localMe.y = HOST_SPAWN_Y;
+    localMe.angle = 0;
+
     const newC = {
       id: next.id, nick: next.nick, char: next.char,
       x: CHAL_SPAWN_X, y: CHAL_SPAWN_Y, angle: Math.PI, hp: startHp, maxHp: 3, invul: now + INVUL_JOIN * 1000, ping: now
     };
-    await fb("room/challenger", "PUT", newC);
+    room.roundStart = now;
     room.challenger = newC;
+    await fb("room", "PATCH", {
+      roundStart: now,
+      "host/x": HOST_SPAWN_X,
+      "host/y": HOST_SPAWN_Y,
+      challenger: newC
+    });
     interp.challenger.x = interp.challenger.tx = CHAL_SPAWN_X;
     interp.challenger.y = interp.challenger.ty = CHAL_SPAWN_Y;
   }
@@ -881,10 +937,11 @@ async function executeAttackHit() {
     fb("room/augs/doubleDmg", "PUT", false).catch(() => {});
   }
 
+  const zone = getZone(getTimeLeft());
   const newHp = Math.max(0, target.hp - dmg);
   const angle = Math.atan2(dy, dx);
-  const kx = Math.max(PLAYER_R, Math.min(ARENA_W - PLAYER_R, target.x + Math.cos(angle) * 70));
-  const ky = Math.max(PLAYER_R, Math.min(ARENA_H - PLAYER_R, target.y + Math.sin(angle) * 70));
+  const kx = Math.max(zone.left + PLAYER_R, Math.min(zone.right - PLAYER_R, target.x + Math.cos(angle) * 70));
+  const ky = Math.max(zone.top + PLAYER_R, Math.min(zone.bottom - PLAYER_R, target.y + Math.sin(angle) * 70));
 
   shakeMag = 14;
   triggerHitFlash();
@@ -892,6 +949,7 @@ async function executeAttackHit() {
 
   if (newHp <= 0) {
     if (targetKey === "challenger") {
+      // 도전자 처치: 맵 원상태 + 양쪽 스폰 복귀 + 30초 카운트 재시작
       localMe.x = HOST_SPAWN_X;
       localMe.y = HOST_SPAWN_Y;
       localMe.angle = 0;
@@ -901,14 +959,14 @@ async function executeAttackHit() {
         await fb("room", "PATCH", {
           kills: newKills, "host/hp": healHp,
           "host/x": HOST_SPAWN_X, "host/y": HOST_SPAWN_Y,
-          challenger: null, status: "ended", winner: "host", paused: false
+          challenger: null, roundStart: now, status: "ended", winner: "host", paused: false
         });
       } else {
         const shuffled = [...AUG_POOL].sort(() => Math.random() - 0.5).slice(0, 3);
         await fb("room", "PATCH", {
           kills: newKills, "host/hp": healHp,
           "host/x": HOST_SPAWN_X, "host/y": HOST_SPAWN_Y,
-          challenger: null, paused: true, augChoices: shuffled
+          challenger: null, roundStart: now, paused: true, augChoices: shuffled
         });
       }
     } else {
@@ -927,6 +985,8 @@ function updateLocal(dt) {
   if (!room || room.paused) return;
   const amIChallenger = (role === "viewer" && room.challenger && room.challenger.id === myId);
   const isActive = (role === "host") || amIChallenger;
+  const timeLeft = getTimeLeft();
+  const zone = getZone(timeLeft);
 
   if (localMe.dashCd > 0) {
     localMe.dashCd = Math.max(0, localMe.dashCd - dt);
@@ -972,11 +1032,12 @@ function updateLocal(dt) {
       localMe.angle = Math.atan2(dy, dx);
     }
 
-    localMe.x = Math.max(PLAYER_R, Math.min(ARENA_W - PLAYER_R, localMe.x));
-    localMe.y = Math.max(PLAYER_R, Math.min(ARENA_H - PLAYER_R, localMe.y));
+    // 축소된 맵(zone) 경계 안쪽으로 이동 제한
+    localMe.x = Math.max(zone.left + PLAYER_R, Math.min(zone.right - PLAYER_R, localMe.x));
+    localMe.y = Math.max(zone.top + PLAYER_R, Math.min(zone.bottom - PLAYER_R, localMe.y));
   }
 
-  // 무기 스폰 (빠른 주기 + 1.5배 획득 판정)
+  // 무기 스폰 (맵/축소 구역 안쪽에만 생성 보장)
   if (role === "host" && room.challenger && room.weapon) {
     const w = room.weapon;
     if (w.state === "idle") {
@@ -984,8 +1045,11 @@ function updateLocal(dt) {
       if (localWeaponTimer >= WEAPON_WARN_TIME) {
         w.state = "warn";
         w.type = ["w1", "w2", "w3"][Math.floor(Math.random() * 3)];
-        w.x = Math.round(140 + Math.random() * (ARENA_W - 280));
-        w.y = Math.round(120 + Math.random() * (ARENA_H - 240));
+        const m = 60;
+        const minX = zone.left + m, maxX = Math.max(minX, zone.right - m);
+        const minY = zone.top + m, maxY = Math.max(minY, zone.bottom - m);
+        w.x = Math.round(minX + Math.random() * (maxX - minX));
+        w.y = Math.round(minY + Math.random() * (maxY - minY));
         fb("room/weapon", "PUT", w).catch(() => {});
       }
     } else if (w.state === "warn") {
@@ -1037,6 +1101,9 @@ function renderLoop(now) {
   lastTime = now;
   updateLocal(dt);
 
+  const timeLeft = getTimeLeft();
+  const zone = getZone(timeLeft);
+
   ctx.save();
   const scale = Math.min(cv.width / ARENA_W, cv.height / ARENA_H);
   const ox = (cv.width - ARENA_W * scale) / 2 + (Math.random() - 0.5) * shakeMag;
@@ -1053,9 +1120,33 @@ function renderLoop(now) {
     ctx.fillStyle = "#14532d";
     ctx.fillRect(0, 0, ARENA_W, ARENA_H);
   }
-  ctx.strokeStyle = "rgba(255,255,255,0.4)";
-  ctx.lineWidth = 6;
-  ctx.strokeRect(0, 0, ARENA_W, ARENA_H);
+
+  // 축소된 바깥 영역 어둡게 처리 & 경계선 표시
+  if (zone.shrinking) {
+    ctx.fillStyle = "rgba(185, 28, 28, 0.38)";
+    ctx.fillRect(0, 0, ARENA_W, zone.top);
+    ctx.fillRect(0, zone.bottom, ARENA_W, ARENA_H - zone.bottom);
+    ctx.fillRect(0, zone.top, zone.left, zone.height);
+    ctx.fillRect(zone.right, zone.top, ARENA_W - zone.right, zone.height);
+    ctx.strokeStyle = "#ef4444";
+    ctx.lineWidth = 5;
+    ctx.strokeRect(zone.left, zone.top, zone.width, zone.height);
+  } else {
+    ctx.strokeStyle = "rgba(255,255,255,0.4)";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(0, 0, ARENA_W, ARENA_H);
+  }
+
+  // 맵 중앙 투명한 회색 타이머 (30초 -> 15초 이하 축소 표시)
+  ctx.save();
+  ctx.font = "900 130px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = timeLeft <= SHRINK_START
+    ? "rgba(248, 113, 113, 0.28)"
+    : "rgba(203, 213, 225, 0.25)";
+  ctx.fillText(Math.ceil(timeLeft).toString(), ARENA_W / 2, ARENA_H / 2);
+  ctx.restore();
 
   // 대쉬 잔상
   dashTrails.forEach(d => {
@@ -1077,20 +1168,18 @@ function renderLoop(now) {
     ctx.restore();
   });
 
-  // 무기 예고 원 (1.5배 확대 + 펄스 & 회전 점선 애니메이션) / 스폰
+  // 무기 예고 원 (1.5배 + 펄스 & 회전 점선) / 스폰
   if (room && room.weapon) {
     const w = room.weapon;
     if (w.state === "warn") {
       const pulse = 1 + Math.sin(now * 0.012) * 0.14;
-      const baseR = 51; // 34 * 1.5
+      const baseR = 51;
       ctx.save();
       ctx.translate(w.x, w.y);
-      // 안쪽 반투명 펄스 원
       ctx.beginPath();
       ctx.arc(0, 0, baseR * pulse, 0, Math.PI * 2);
       ctx.fillStyle = `rgba(239,68,68,${0.22 + Math.abs(Math.sin(now * 0.012)) * 0.25})`;
       ctx.fill();
-      // 바깥쪽 회전 점선 테두리
       ctx.rotate(now * 0.004);
       ctx.setLineDash([12, 8]);
       ctx.beginPath();
@@ -1106,7 +1195,7 @@ function renderLoop(now) {
       ctx.translate(w.x, w.y + bounceY);
       ctx.scale(popScale, popScale);
       ctx.beginPath();
-      ctx.arc(0, 0, 42, 0, Math.PI * 2); // 1.5배 확대된 획득 아우라
+      ctx.arc(0, 0, 42, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(250,204,21,0.32)";
       ctx.fill();
       const wi = imgs[w.type];
