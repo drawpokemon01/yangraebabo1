@@ -249,7 +249,10 @@
 // ================= 설정 & 상수 =================
 const DB_URL = "https://yangraebabo2-default-rtdb.firebaseio.com";
 const ARENA_W = 1000, ARENA_H = 600;
+const HOST_SPAWN_X = 110, HOST_SPAWN_Y = 300;
+const CHAL_SPAWN_X = 890, CHAL_SPAWN_Y = 300;
 const PLAYER_R = 26;
+const WEAPON_PICKUP_R = PLAYER_R + 24; // 양래·탄농·촛농 동일 획득 판정
 const SPEED = 290;
 const DASH_SPEED = 780, DASH_DUR = 0.16, DASH_CD = 1.6;
 const WEAPON_WARN_TIME = 3.5;
@@ -298,7 +301,7 @@ const myId = "p_" + Math.random().toString(36).slice(2, 9);
 let myNick = localStorage.getItem("yr_nick") || "익명";
 document.getElementById("nickInput").value = myNick;
 
-let role = null; // 'host' | 'viewer'
+let role = null;
 let myChar = "tannong";
 let inGame = false;
 let syncTimer = null;
@@ -310,18 +313,22 @@ let room = null;
 let queue = {};
 let lastPingMs = 0;
 
-// 핑 최적화용 상태
 let lastSentX = -1, lastSentY = -1, lastSentAngle = -99;
 
-const localMe = { x: 250, y: 300, angle: 0, dashT: 0, dashCd: 0, dashDx: 0, dashDy: 0 };
+const localMe = { x: HOST_SPAWN_X, y: HOST_SPAWN_Y, angle: 0, dashT: 0, dashCd: 0, dashDx: 0, dashDy: 0 };
 const interp = {
-  host: { x: 250, y: 300, tx: 250, ty: 300 },
-  challenger: { x: 750, y: 300, tx: 750, ty: 300 }
+  host: { x: HOST_SPAWN_X, y: HOST_SPAWN_Y, tx: HOST_SPAWN_X, ty: HOST_SPAWN_Y },
+  challenger: { x: CHAL_SPAWN_X, y: CHAL_SPAWN_Y, tx: CHAL_SPAWN_X, ty: CHAL_SPAWN_Y }
 };
 
+// 연출 & 애니메이션 상태
 let shakeMag = 0;
 let floatTexts = [];
 let atkTelegraph = null;
+let slashEffects = [];   // 공격 베기 이펙트
+let dashTrails = [];     // 대쉬 잔상 이펙트
+let weaponSpawnAnim = 0; // 무기 등장 팝인 애니메이션
+let prevWeaponState = "idle";
 let localWeaponTimer = 0;
 
 const keys = {};
@@ -395,7 +402,7 @@ async function createHostRoom() {
 
   role = "host";
   myChar = "yangrae";
-  localMe.x = 240; localMe.y = 300;
+  localMe.x = HOST_SPAWN_X; localMe.y = HOST_SPAWN_Y; localMe.angle = 0;
   localWeaponTimer = 0;
   lastSentX = -1; lastSentY = -1; lastSentAngle = -99;
   const now = Date.now();
@@ -409,7 +416,7 @@ async function createHostRoom() {
     winner: null,
     augs: { shield: false, doubleDmg: false, missRate: 0, nextImcha: false },
     weapon: { state: "idle", type: "w1", x: 500, y: 300, timer: 0, holder: null, holdLeft: 0 },
-    host: { id: myId, nick: myNick, char: "yangrae", x: 240, y: 300, angle: 0, hp: 3, maxHp: 5, invul: 0, ping: now },
+    host: { id: myId, nick: myNick, char: "yangrae", x: HOST_SPAWN_X, y: HOST_SPAWN_Y, angle: 0, hp: 3, maxHp: 5, invul: 0, ping: now },
     challenger: null
   };
 
@@ -428,6 +435,7 @@ async function joinViewer(charKey) {
   saveNick();
   role = "viewer";
   myChar = charKey;
+  localMe.x = CHAL_SPAWN_X; localMe.y = CHAL_SPAWN_Y; localMe.angle = Math.PI;
   lastSentX = -1; lastSentY = -1; lastSentAngle = -99;
   try {
     const r = await fb("room", "GET");
@@ -457,7 +465,6 @@ function startGame() {
   rafId = requestAnimationFrame(renderLoop);
 }
 
-// 1초마다 생존 신호(ping) 전송 + 대기열(queue) 갱신 분리
 async function sendHeartbeatAndQueue() {
   if (!inGame) return;
   const now = Date.now();
@@ -525,7 +532,6 @@ async function syncLoop() {
   if (!inGame) return;
   const t0 = performance.now();
   try {
-    // 전투 중에는 room.json 1개만 빠르게 조회
     const rData = await fb("room", "GET");
     lastPingMs = Math.round(performance.now() - t0);
     updateNetBadge(lastPingMs);
@@ -540,6 +546,12 @@ async function syncLoop() {
       if (role === "viewer") showResult("방 종료", "방장(양래)이 방을 나갔습니다.");
       return;
     }
+
+    // 무기 등장 팝인 애니메이션 트리거
+    if (room.weapon && room.weapon.state === "spawned" && prevWeaponState !== "spawned") {
+      weaponSpawnAnim = 1.0;
+    }
+    prevWeaponState = room.weapon ? room.weapon.state : "idle";
 
     if (room.host) {
       interp.host.tx = room.host.x;
@@ -557,7 +569,6 @@ async function syncLoop() {
       hostTick(now);
     }
 
-    // 좌표 전송: await 기다리지 않음 + 움직였을 때만 전송
     if (!room.paused && (role === "host" || amIChallenger)) {
       const rx = Math.round(localMe.x);
       const ry = Math.round(localMe.y);
@@ -615,17 +626,17 @@ async function hostTick(now) {
     if (room.augs && room.augs.nextImcha) {
       room.augs.nextImcha = false;
       fb("room/augs/nextImcha", "PUT", false).catch(() => {});
-      addFloat(760, 260, "너 임차! -1 HP", "#f87171");
+      addFloat(CHAL_SPAWN_X, CHAL_SPAWN_Y - 40, "너 임차! -1 HP", "#f87171");
     }
 
     const newC = {
       id: next.id, nick: next.nick, char: next.char,
-      x: 760, y: 300, angle: Math.PI, hp: startHp, maxHp: 3, invul: now + INVUL_JOIN * 1000, ping: now
+      x: CHAL_SPAWN_X, y: CHAL_SPAWN_Y, angle: Math.PI, hp: startHp, maxHp: 3, invul: now + INVUL_JOIN * 1000, ping: now
     };
     await fb("room/challenger", "PUT", newC);
     room.challenger = newC;
-    interp.challenger.x = interp.challenger.tx = 760;
-    interp.challenger.y = interp.challenger.ty = 300;
+    interp.challenger.x = interp.challenger.tx = CHAL_SPAWN_X;
+    interp.challenger.y = interp.challenger.ty = CHAL_SPAWN_Y;
   }
 
   if (room.host && room.host.invul > 0 && now >= room.host.invul) {
@@ -800,12 +811,26 @@ function triggerAttack() {
   if (localAtkState !== "idle") return;
   localAtkState = "windup";
   localAtkTimer = ATK_WINDUP;
-  atkTelegraph = { x: localMe.x, y: localMe.y, angle: localMe.angle, endAt: performance.now() + ATK_WINDUP * 1000 };
+  atkTelegraph = { x: localMe.x, y: localMe.y, angle: localMe.angle };
 }
 
-// ================= 물리 & 전투 판정 =================
+// ================= 물리 & 전투 판정 (허공 공격 1회성 소모) =================
 async function executeAttackHit() {
-  if (!room || !room.host || !room.challenger) return;
+  if (!room || !room.weapon) return;
+
+  // 공격 베기 이펙트 생성 (허공에 휘둘러도 표시)
+  slashEffects.push({
+    x: localMe.x, y: localMe.y, angle: localMe.angle, life: 0.22
+  });
+
+  // 1회성 무기 무조건 소모 (헛방이어도 사라짐)
+  localWeaponTimer = 0;
+  room.weapon.state = "idle";
+  room.weapon.holder = null;
+  room.weapon.holdLeft = 0;
+  fb("room/weapon", "PATCH", { state: "idle", holder: null, timer: 0, holdLeft: 0 }).catch(() => {});
+
+  if (!room.host || !room.challenger) return;
   const myKey = role === "host" ? "host" : "challenger";
   const targetKey = myKey === "host" ? "challenger" : "host";
   const target = room[targetKey];
@@ -814,7 +839,7 @@ async function executeAttackHit() {
   const dx = target.x - localMe.x, dy = target.y - localMe.y;
   const dist = Math.hypot(dx, dy);
   if (dist > ATK_RANGE + PLAYER_R) {
-    addFloat(localMe.x, localMe.y - 35, "빗나감!", "#94a3b8");
+    addFloat(localMe.x, localMe.y - 40, "허공! 무기 소모", "#94a3b8");
     return;
   }
 
@@ -855,26 +880,26 @@ async function executeAttackHit() {
   triggerHitFlash();
   addFloat(target.x, target.y - 40, `-${dmg} HP`, "#ef4444");
 
-  localWeaponTimer = 0;
-  room.weapon.state = "idle";
-  room.weapon.holder = null;
-  room.weapon.holdLeft = 0;
-  await fb("room/weapon", "PATCH", { state: "idle", holder: null, timer: 0, holdLeft: 0 });
-
   if (newHp <= 0) {
     if (targetKey === "challenger") {
+      // 스폰킬 방지: 도전자 처치 시 양래도 좌측 끝 스폰 위치로 복귀
+      localMe.x = HOST_SPAWN_X;
+      localMe.y = HOST_SPAWN_Y;
+      localMe.angle = 0;
       const newKills = (room.kills || 0) + 1;
       const healHp = Math.min(5, (room.host.hp || 1) + 1);
       if (newKills >= (room.goal || 3)) {
         await fb("room", "PATCH", {
-          kills: newKills, "host/hp": healHp, challenger: null,
-          status: "ended", winner: "host", paused: false
+          kills: newKills, "host/hp": healHp,
+          "host/x": HOST_SPAWN_X, "host/y": HOST_SPAWN_Y,
+          challenger: null, status: "ended", winner: "host", paused: false
         });
       } else {
         const shuffled = [...AUG_POOL].sort(() => Math.random() - 0.5).slice(0, 3);
         await fb("room", "PATCH", {
-          kills: newKills, "host/hp": healHp, challenger: null,
-          paused: true, augChoices: shuffled
+          kills: newKills, "host/hp": healHp,
+          "host/x": HOST_SPAWN_X, "host/y": HOST_SPAWN_Y,
+          challenger: null, paused: true, augChoices: shuffled
         });
       }
     } else {
@@ -927,6 +952,10 @@ function updateLocal(dt) {
 
     if (localMe.dashT > 0) {
       localMe.dashT -= dt;
+      // 대쉬 잔상 생성
+      dashTrails.push({
+        x: localMe.x, y: localMe.y, char: myChar, isHost: role === "host", life: 0.25
+      });
       localMe.x += localMe.dashDx * DASH_SPEED * dt;
       localMe.y += localMe.dashDy * DASH_SPEED * dt;
     } else if (len > 0.01) {
@@ -939,6 +968,7 @@ function updateLocal(dt) {
     localMe.y = Math.max(PLAYER_R, Math.min(ARENA_H - PLAYER_R, localMe.y));
   }
 
+  // 무기 스폰 & 획득 (양래/탄농/촛농 동일 판정 WEAPON_PICKUP_R)
   if (role === "host" && room.challenger && room.weapon) {
     const w = room.weapon;
     if (w.state === "idle") {
@@ -954,16 +984,17 @@ function updateLocal(dt) {
       localWeaponTimer += dt;
       if (localWeaponTimer >= WEAPON_SPAWN_TIME) {
         w.state = "spawned";
+        weaponSpawnAnim = 1.0;
         fb("room/weapon/state", "PUT", "spawned").catch(() => {});
       }
     } else if (w.state === "spawned") {
-      const dh = Math.hypot(room.host.x - w.x, room.host.y - w.y);
+      const dh = Math.hypot(localMe.x - w.x, localMe.y - w.y);
       const dc = Math.hypot(room.challenger.x - w.x, room.challenger.y - w.y);
-      if (dh < PLAYER_R + 24) {
+      if (dh < WEAPON_PICKUP_R) {
         w.state = "held"; w.holder = "host"; w.holdLeft = WEAPON_HOLD_TIME;
         localWeaponTimer = 0;
         fb("room/weapon", "PUT", w).catch(() => {});
-      } else if (dc < PLAYER_R + 24) {
+      } else if (dc < WEAPON_PICKUP_R) {
         w.state = "held"; w.holder = "challenger"; w.holdLeft = WEAPON_HOLD_TIME;
         localWeaponTimer = 0;
         fb("room/weapon", "PUT", w).catch(() => {});
@@ -986,6 +1017,9 @@ function updateLocal(dt) {
   interp.challenger.y += (interp.challenger.ty - interp.challenger.y) * lerp;
 
   floatTexts = floatTexts.filter(f => { f.y -= 38 * dt; f.life -= dt; return f.life > 0; });
+  slashEffects = slashEffects.filter(s => { s.life -= dt; return s.life > 0; });
+  dashTrails = dashTrails.filter(d => { d.life -= dt; return d.life > 0; });
+  if (weaponSpawnAnim > 0) weaponSpawnAnim = Math.max(0, weaponSpawnAnim - dt * 3.5);
   shakeMag *= Math.exp(-12 * dt);
 }
 
@@ -1015,6 +1049,27 @@ function renderLoop(now) {
   ctx.lineWidth = 6;
   ctx.strokeRect(0, 0, ARENA_W, ARENA_H);
 
+  // 대쉬 잔상 렌더링
+  dashTrails.forEach(d => {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, d.life * 1.6);
+    const maxSize = d.isHost ? 96 : 64;
+    const im = imgs[d.char];
+    if (im && im.ok && im.naturalWidth > 0 && im.naturalHeight > 0) {
+      const ratio = im.naturalWidth / im.naturalHeight;
+      let dw = maxSize, dh = maxSize;
+      if (ratio >= 1) dh = maxSize / ratio; else dw = maxSize * ratio;
+      ctx.drawImage(im, d.x - dw / 2, d.y - dh / 2, dw, dh);
+    } else {
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, PLAYER_R, 0, Math.PI * 2);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fill();
+    }
+    ctx.restore();
+  });
+
+  // 무기 예고/스폰 (+ 등장 팝인 애니메이션)
   if (room && room.weapon) {
     const w = room.weapon;
     if (w.state === "warn") {
@@ -1026,31 +1081,55 @@ function renderLoop(now) {
       ctx.lineWidth = 3;
       ctx.stroke();
     } else if (w.state === "spawned") {
+      const popScale = 1 + Math.sin(weaponSpawnAnim * Math.PI) * 0.6;
+      const bounceY = -Math.sin(weaponSpawnAnim * Math.PI) * 28;
+      ctx.save();
+      ctx.translate(w.x, w.y + bounceY);
+      ctx.scale(popScale, popScale);
       ctx.beginPath();
-      ctx.arc(w.x, w.y, 28, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(250,204,21,0.3)";
+      ctx.arc(0, 0, 28, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(250,204,21,0.35)";
       ctx.fill();
       const wi = imgs[w.type];
       if (wi && wi.ok) {
-        ctx.drawImage(wi, w.x - 24, w.y - 24, 48, 48);
+        ctx.drawImage(wi, -24, -24, 48, 48);
       } else {
         ctx.font = "34px sans-serif";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText(weaponEmoji[w.type] || "⚔️", w.x, w.y);
+        ctx.fillText(weaponEmoji[w.type] || "⚔️", 0, 0);
       }
+      ctx.restore();
     }
   }
 
+  // 공격 선딜레이 부채꼴
   if (atkTelegraph) {
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(localMe.x, localMe.y);
     ctx.arc(localMe.x, localMe.y, ATK_RANGE, localMe.angle - 0.7, localMe.angle + 0.7);
     ctx.closePath();
-    ctx.fillStyle = "rgba(244,63,94,0.35)";
+    ctx.fillStyle = "rgba(244,63,94,0.3)";
     ctx.fill();
     ctx.restore();
   }
+
+  // 공격 베기(Slash) 이펙트 애니메이션
+  slashEffects.forEach(s => {
+    const p = 1 - s.life / 0.22;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - p);
+    ctx.beginPath();
+    ctx.moveTo(s.x, s.y);
+    ctx.arc(s.x, s.y, ATK_RANGE + p * 20, s.angle - 0.75, s.angle + 0.75);
+    ctx.closePath();
+    ctx.fillStyle = "#fef08a";
+    ctx.fill();
+    ctx.strokeStyle = "#f43f5e";
+    ctx.lineWidth = 6 * (1 - p);
+    ctx.stroke();
+    ctx.restore();
+  });
 
   if (room && room.host) {
     const isMe = (role === "host");
@@ -1110,7 +1189,7 @@ function drawPlayer(x, y, p, isHost) {
     ctx.drawImage(im, x - dw / 2, y - dh / 2, dw, dh);
   } else {
     ctx.beginPath();
-    ctx.arc(x, y, isHost ? PLAYER_R + 8 : PLAYER_R, 0, Math.PI * 2);
+    ctx.arc(x, y, PLAYER_R, 0, Math.PI * 2);
     ctx.fillStyle = isHost ? "#e11d48" : "#38bdf8";
     ctx.fill();
   }
