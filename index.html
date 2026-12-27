@@ -516,7 +516,6 @@ async function sendHeartbeatAndQueue() {
       if (room && room.challenger && room.challenger.id === myId) {
         fb("room/challenger/ping", "PUT", now).catch(() => {});
       } else if (queue[myId]) {
-        // 깨진 껍데기 데이터 생성 방지: queue[myId]가 있을 때만 ping 갱신
         fb(`queue/${myId}/ping`, "PUT", now).catch(() => {});
       }
     }
@@ -569,7 +568,7 @@ window.addEventListener("beforeunload", () => {
   }
 });
 
-// ================= 초고속 순차 동기화 루프 (10ms) =================
+// ================= 동기화 루프 (55ms로 부드럽게 최적화) =================
 async function syncLoop() {
   if (!inGame) return;
   const t0 = performance.now();
@@ -578,11 +577,7 @@ async function syncLoop() {
     lastPingMs = Math.round(performance.now() - t0);
     updateNetBadge(lastPingMs);
 
-    const prevWeapon = (role === "host" && room && room.weapon) ? room.weapon : null;
     room = rData;
-    if (role === "host" && room && prevWeapon) {
-      room.weapon = prevWeapon;
-    }
 
     if (!room) {
       if (role === "viewer") showResult("방 종료", "방장(양래)이 방을 나갔습니다.");
@@ -649,7 +644,7 @@ async function syncLoop() {
   } catch (e) {
     updateNetBadge(-1);
   }
-  if (inGame) syncTimer = setTimeout(syncLoop, 10);
+  if (inGame) syncTimer = setTimeout(syncLoop, 55);
 }
 
 function updateNetBadge(ms) {
@@ -662,7 +657,6 @@ function updateNetBadge(ms) {
 async function hostTick(now) {
   const aliveQueue = [];
   for (const [qid, q] of Object.entries(queue)) {
-    // undefined/깨진 데이터 즉시 제거
     if (!q || !q.id || !q.nick || now - (q.ping || 0) > GHOST_TIMEOUT_MS) {
       fb(`queue/${qid}`, "DELETE").catch(() => {});
       delete queue[qid];
@@ -677,7 +671,6 @@ async function hostTick(now) {
     room.challenger = null;
   }
 
-  // 도전자가 비어 있고 게임이 진행 중일 때는 즉시 최신 queue 확인
   if (!room.challenger && aliveQueue.length === 0 && !room.paused && room.status === "playing") {
     const freshQ = await fb("queue", "GET").catch(() => null);
     if (freshQ) {
@@ -805,7 +798,7 @@ function updateHUD(amIChallenger) {
 
   const w = room.weapon || {};
   const myKey = role === "host" ? "host" : "challenger";
-  const hasWeapon = isActive && w.state === "held" && w.holder === myKey;
+  const hasWeapon = isActive && w.state === "held" && (w.holder === myKey || w.holder === myId);
   const atkBtn = document.getElementById("atkBtn");
   const atkIcon = document.getElementById("atkIcon");
   const atkTxt = document.getElementById("atkTxt");
@@ -891,14 +884,14 @@ function triggerAttack() {
   const myKey = role === "host" ? "host" : (room.challenger?.id === myId ? "challenger" : null);
   if (!myKey) return;
   const w = room.weapon || {};
-  if (w.state !== "held" || w.holder !== myKey) return;
+  if (w.state !== "held" || (w.holder !== myKey && w.holder !== myId)) return;
   if (localAtkState !== "idle") return;
   localAtkState = "windup";
   localAtkTimer = ATK_WINDUP;
   atkTelegraph = { x: localMe.x, y: localMe.y, angle: localMe.angle };
 }
 
-// ================= 물리 & 전투 판정 =================
+// ================= 물리 & 전투 판정 (정확한 부채꼴 범위 판정) =================
 async function executeAttackHit() {
   if (!room || !room.weapon) return;
 
@@ -918,8 +911,20 @@ async function executeAttackHit() {
 
   const dx = target.x - localMe.x, dy = target.y - localMe.y;
   const dist = Math.hypot(dx, dy);
-  if (dist > ATK_RANGE + PLAYER_R) {
+
+  // 1) 거리 판정 (그려지는 부채꼴 반지름 ATK_RANGE + 캐릭터 반지름 보정)
+  if (dist > ATK_RANGE + PLAYER_R * 0.8) {
     addFloat(localMe.x, localMe.y - 40, "허공! 무기 소모", "#94a3b8");
+    return;
+  }
+
+  // 2) 각도 판정 (화면에 보이는 부채꼴 ±0.75 rad ≈ ±43도와 동일)
+  const angleToTarget = Math.atan2(dy, dx);
+  let angleDiff = angleToTarget - localMe.angle;
+  while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+  while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+  if (Math.abs(angleDiff) > 0.78) {
+    addFloat(localMe.x, localMe.y - 40, "빗나감! 무기 소모", "#94a3b8");
     return;
   }
 
@@ -997,7 +1002,6 @@ async function executeAttackHit() {
 function updateLocal(dt) {
   if (!room || room.paused) return;
 
-  // 라운드 타이머 실시간 감소 (새 라운드 시작 시 30초로 리셋)
   if (room.challenger) {
     if (room.roundStart && room.roundStart !== lastRoundStart) {
       lastRoundStart = room.roundStart;
@@ -1106,7 +1110,8 @@ function updateLocal(dt) {
     }
   }
 
-  const lerp = 1 - Math.exp(-14 * dt);
+  // 부드러운 위치 보간
+  const lerp = 1 - Math.exp(-10 * dt);
   interp.host.x += (interp.host.tx - interp.host.x) * lerp;
   interp.host.y += (interp.host.ty - interp.host.y) * lerp;
   interp.challenger.x += (interp.challenger.tx - interp.challenger.x) * lerp;
@@ -1218,7 +1223,6 @@ function renderLoop(now) {
       ctx.save();
       ctx.translate(w.x, w.y + bounceY);
       ctx.scale(popScale, popScale);
-      // 노란색 테두리 원은 적당한 크기로 고정
       ctx.beginPath();
       ctx.arc(0, 0, 32, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(250,204,21,0.28)";
@@ -1240,7 +1244,7 @@ function renderLoop(now) {
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(localMe.x, localMe.y);
-    ctx.arc(localMe.x, localMe.y, ATK_RANGE, localMe.angle - 0.7, localMe.angle + 0.7);
+    ctx.arc(localMe.x, localMe.y, ATK_RANGE, localMe.angle - 0.75, localMe.angle + 0.75);
     ctx.closePath();
     ctx.fillStyle = "rgba(244,63,94,0.3)";
     ctx.fill();
@@ -1343,10 +1347,11 @@ function drawPlayer(x, y, p, isHost, facingAngle) {
   }
   ctx.restore();
 
-  // 무기를 들고 있다면 캐릭터의 1.2배 크기로 손(바라보는 앞쪽)에 표시
+  // 무기를 들고 있다면 본인/상대 모두 캐릭터의 1.2배 크기로 손(바라보는 앞쪽)에 표시
   const w = room && room.weapon;
-  if (w && w.state === "held" && w.holder === key) {
-    const handDist = isHost ? 38 : 28;
+  const isHolding = w && w.state === "held" && (w.holder === key || w.holder === p.id);
+  if (isHolding) {
+    const handDist = isHost ? 40 : 30;
     const wx = x + Math.cos(facingAngle) * handDist;
     const wy = y + bobY + Math.sin(facingAngle) * handDist;
     const wSize = Math.round(maxSize * 1.2);
