@@ -132,6 +132,20 @@
     box-shadow: 0 0 18px rgba(244,63,94,.85);
   }
 
+  /* 관전자 이모티콘 리액션 바 */
+  #emoteBar {
+    display: none; position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    gap: 8px; background: rgba(15,23,42,.82); border: 2px solid #facc15;
+    padding: 8px 12px; border-radius: 999px; z-index: 30;
+  }
+  .ebtn {
+    width: 46px; height: 46px; border-radius: 50%; border: 1px solid #64748b;
+    background: #1e293b; font-size: 22px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform .1s;
+  }
+  .ebtn:active { transform: scale(0.85); }
+
   #hitFlash {
     position: fixed; inset: 0; background: rgba(239,68,68,.42);
     box-shadow: inset 0 0 50px rgba(220,38,38,.9); pointer-events: none; opacity: 0; z-index: 22;
@@ -243,6 +257,15 @@
   <div id="joy"><div id="knob"></div></div>
   <div id="dashBtn">💨<span style="font-size:10px" id="dashCd">대쉬</span></div>
   <div id="atkBtn"><span id="atkIcon">⚔️</span><span style="font-size:10px" id="atkTxt">무기없음</span></div>
+
+  <!-- 관전자 전용 이모티콘 리액션 바 -->
+  <div id="emoteBar">
+    <button class="ebtn" onclick="sendEmote('😂')">😂</button>
+    <button class="ebtn" onclick="sendEmote('🔥')">🔥</button>
+    <button class="ebtn" onclick="sendEmote('👏')">👏</button>
+    <button class="ebtn" onclick="sendEmote('😱')">😱</button>
+    <button class="ebtn" onclick="sendEmote('👍')">👍</button>
+  </div>
 </div>
 
 <script>
@@ -251,13 +274,13 @@ const DB_URL = "https://yangraebabo2-default-rtdb.firebaseio.com";
 const ARENA_W = 1000, ARENA_H = 600;
 const ROUND_TIME = 30;
 const SHRINK_START = 15;
-const MAX_SHRINK_RATIO = 0.58; // 최소 맵 크기 축소 비율
+const MAX_SHRINK_RATIO = 0.58;
 const HOST_SPAWN_X = 110, HOST_SPAWN_Y = 300;
 const CHAL_SPAWN_X = 890, CHAL_SPAWN_Y = 300;
 const PLAYER_R = 26;
 const HOST_CHAR_SIZE = 96;
 const CHAL_CHAR_SIZE = 64;
-const WEAPON_PICKUP_R = Math.round((PLAYER_R + 24) * 1.5); // 1.5배 확대 (=75)
+const WEAPON_PICKUP_R = Math.round((PLAYER_R + 24) * 1.5);
 const SPEED = 290;
 const DASH_SPEED = 780, DASH_DUR = 0.16, DASH_CD = 1.6;
 const WEAPON_WARN_TIME = 1.8;
@@ -279,6 +302,38 @@ const AUG_POOL = [
   { id: "doma", icon: "🪓", name: "도마", desc: "양래의 공격 빗나감(MISS) 확률 +10% (최대 30%)" },
   { id: "imcha", icon: "⚠️", name: "너 임차", desc: "다음 입장하는 도전자에게 시작 즉시 1데미지 적립" }
 ];
+
+// ================= 효과음 엔진 (Web Audio API) =================
+let audioCtx = null;
+function initAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+}
+function playTone(freq, endFreq, dur, type = "sine", vol = 0.14) {
+  try {
+    initAudio();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    const now = audioCtx.currentTime;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + dur);
+  } catch (_) {}
+}
+const sfx = {
+  dash: () => playTone(520, 180, 0.12, "triangle", 0.12),
+  pickup: () => { playTone(520, 880, 0.08, "sine", 0.14); setTimeout(() => playTone(880, 1170, 0.12, "sine", 0.14), 70); },
+  swing: () => playTone(320, 110, 0.1, "sawtooth", 0.09),
+  hit: () => playTone(160, 45, 0.18, "square", 0.16),
+  warn: () => playTone(740, 620, 0.14, "sine", 0.09),
+  kill: () => { playTone(300, 600, 0.12, "square", 0.12); setTimeout(() => playTone(600, 920, 0.2, "triangle", 0.15), 110); }
+};
 
 // ================= 에셋 로딩 =================
 const imgs = {};
@@ -323,6 +378,10 @@ let wasChallenger = false;
 
 let localRoundLeft = ROUND_TIME;
 let lastRoundStart = 0;
+
+let lastEmoteTs = 0;
+let flyingEmotes = [];
+let lastEmoteCd = 0;
 
 const localMe = { x: HOST_SPAWN_X, y: HOST_SPAWN_Y, angle: 0, dashT: 0, dashCd: 0, dashDx: 0, dashDy: 0 };
 const interp = {
@@ -375,12 +434,22 @@ function getZone(timeLeft) {
   };
 }
 
+// ================= 관전자 이모티콘 전송 =================
+function sendEmote(emoji) {
+  const now = Date.now();
+  if (now - lastEmoteCd < 600) return;
+  lastEmoteCd = now;
+  const em = { emoji, nick: myNick || "익명", ts: now, x: 180 + Math.random() * 640 };
+  fb("room/emote", "PUT", em).catch(() => {});
+  sfx.pickup();
+}
+
 // ================= UI 헬퍼 =================
 function saveNick() {
   myNick = document.getElementById("nickInput").value.trim() || "익명";
   localStorage.setItem("yr_nick", myNick);
 }
-function openM() { saveNick(); document.getElementById("err").style.display = "none"; document.getElementById("modal").style.display = "flex"; }
+function openM() { initAudio(); saveNick(); document.getElementById("err").style.display = "none"; document.getElementById("modal").style.display = "flex"; }
 function closeM() { document.getElementById("modal").style.display = "none"; }
 function showErr(msg) { const e = document.getElementById("err"); e.textContent = msg; e.style.display = "block"; }
 
@@ -428,6 +497,7 @@ async function fb(path, method = "GET", body = null) {
 
 // ================= 입장 & 방 개설 =================
 async function createHostRoom() {
+  initAudio();
   saveNick();
   const pw = document.getElementById("pwIn").value.trim();
   const goal = Math.max(1, Math.min(20, parseInt(document.getElementById("goalIn").value) || 3));
@@ -468,6 +538,7 @@ async function createHostRoom() {
 }
 
 async function joinViewer(charKey) {
+  initAudio();
   saveNick();
   role = "viewer";
   myChar = charKey || "tannong";
@@ -582,6 +653,17 @@ async function syncLoop() {
     if (!room) {
       if (role === "viewer") showResult("방 종료", "방장(양래)이 방을 나갔습니다.");
       return;
+    }
+
+    if (room.emote && room.emote.ts > lastEmoteTs) {
+      lastEmoteTs = room.emote.ts;
+      flyingEmotes.push({
+        emoji: room.emote.emoji || "😂",
+        nick: room.emote.nick || "",
+        x: room.emote.x || 500,
+        y: ARENA_H - 40,
+        life: 1.8
+      });
     }
 
     if (room.weapon && room.weapon.state === "spawned" && prevWeaponState !== "spawned") {
@@ -775,6 +857,7 @@ function updateHUD(amIChallenger) {
   document.getElementById("joy").style.display = isActive ? "block" : "none";
   document.getElementById("dashBtn").style.display = isActive ? "flex" : "none";
   document.getElementById("atkBtn").style.display = isActive ? "flex" : "none";
+  document.getElementById("emoteBar").style.display = isActive ? "none" : "flex";
 
   const tags = document.getElementById("augTags");
   tags.innerHTML = "";
@@ -833,6 +916,7 @@ const joyEl = document.getElementById("joy");
 const knobEl = document.getElementById("knob");
 joyEl.addEventListener("touchstart", e => {
   e.preventDefault();
+  initAudio();
   const t = e.changedTouches[0];
   const rect = joyEl.getBoundingClientRect();
   joy.active = true; joy.id = t.identifier;
@@ -877,6 +961,7 @@ function triggerDash() {
   localMe.dashDx = dx; localMe.dashDy = dy;
   localMe.dashT = DASH_DUR;
   localMe.dashCd = DASH_CD;
+  sfx.dash();
 }
 
 function triggerAttack() {
@@ -891,11 +976,12 @@ function triggerAttack() {
   atkTelegraph = { x: localMe.x, y: localMe.y, angle: localMe.angle };
 }
 
-// ================= 물리 & 전투 판정 (정확한 부채꼴 범위 판정) =================
+// ================= 물리 & 전투 판정 =================
 async function executeAttackHit() {
   if (!room || !room.weapon) return;
 
   slashEffects.push({ x: localMe.x, y: localMe.y, angle: localMe.angle, life: 0.22 });
+  sfx.swing();
 
   localWeaponTimer = 0;
   room.weapon.state = "idle";
@@ -912,13 +998,11 @@ async function executeAttackHit() {
   const dx = target.x - localMe.x, dy = target.y - localMe.y;
   const dist = Math.hypot(dx, dy);
 
-  // 1) 거리 판정 (그려지는 부채꼴 반지름 ATK_RANGE + 캐릭터 반지름 보정)
   if (dist > ATK_RANGE + PLAYER_R * 0.8) {
     addFloat(localMe.x, localMe.y - 40, "허공! 무기 소모", "#94a3b8");
     return;
   }
 
-  // 2) 각도 판정 (화면에 보이는 부채꼴 ±0.75 rad ≈ ±43도와 동일)
   const angleToTarget = Math.atan2(dy, dx);
   let angleDiff = angleToTarget - localMe.angle;
   while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
@@ -964,9 +1048,11 @@ async function executeAttackHit() {
 
   shakeMag = 14;
   triggerHitFlash();
+  sfx.hit();
   addFloat(target.x, target.y - 40, `-${dmg} HP`, "#ef4444");
 
   if (newHp <= 0) {
+    sfx.kill();
     if (targetKey === "challenger") {
       localMe.x = HOST_SPAWN_X;
       localMe.y = HOST_SPAWN_Y;
@@ -1065,7 +1151,6 @@ function updateLocal(dt) {
     localMe.y = Math.max(zone.top + PLAYER_R, Math.min(zone.bottom - PLAYER_R, localMe.y));
   }
 
-  // 무기 스폰 (맵/축소 구역 안쪽에만 생성 보장)
   if (role === "host" && room.challenger && room.weapon) {
     const w = room.weapon;
     if (w.state === "idle") {
@@ -1079,6 +1164,7 @@ function updateLocal(dt) {
         w.x = Math.round(minX + Math.random() * (maxX - minX));
         w.y = Math.round(minY + Math.random() * (maxY - minY));
         fb("room/weapon", "PUT", w).catch(() => {});
+        sfx.warn();
       }
     } else if (w.state === "warn") {
       localWeaponTimer += dt;
@@ -1094,10 +1180,12 @@ function updateLocal(dt) {
         w.state = "held"; w.holder = "host"; w.holdLeft = WEAPON_HOLD_TIME;
         localWeaponTimer = 0;
         fb("room/weapon", "PUT", w).catch(() => {});
+        sfx.pickup();
       } else if (dc < WEAPON_PICKUP_R) {
         w.state = "held"; w.holder = "challenger"; w.holdLeft = WEAPON_HOLD_TIME;
         localWeaponTimer = 0;
         fb("room/weapon", "PUT", w).catch(() => {});
+        sfx.pickup();
       }
     } else if (w.state === "held") {
       localWeaponTimer += dt;
@@ -1110,7 +1198,6 @@ function updateLocal(dt) {
     }
   }
 
-  // 부드러운 위치 보간
   const lerp = 1 - Math.exp(-10 * dt);
   interp.host.x += (interp.host.tx - interp.host.x) * lerp;
   interp.host.y += (interp.host.ty - interp.host.y) * lerp;
@@ -1118,6 +1205,7 @@ function updateLocal(dt) {
   interp.challenger.y += (interp.challenger.ty - interp.challenger.y) * lerp;
 
   floatTexts = floatTexts.filter(f => { f.y -= 38 * dt; f.life -= dt; return f.life > 0; });
+  flyingEmotes = flyingEmotes.filter(e => { e.y -= 95 * dt; e.life -= dt; return e.life > 0; });
   slashEffects = slashEffects.filter(s => { s.life -= dt; return s.life > 0; });
   dashTrails = dashTrails.filter(d => { d.life -= dt; return d.life > 0; });
   if (weaponSpawnAnim > 0) weaponSpawnAnim = Math.max(0, weaponSpawnAnim - dt * 3.5);
@@ -1165,7 +1253,6 @@ function renderLoop(now) {
     ctx.strokeRect(0, 0, ARENA_W, ARENA_H);
   }
 
-  // 맵 중앙 투명한 회색 타이머
   ctx.save();
   ctx.font = "900 130px sans-serif";
   ctx.textAlign = "center";
@@ -1176,7 +1263,6 @@ function renderLoop(now) {
   ctx.fillText(Math.ceil(timeLeft).toString(), ARENA_W / 2, ARENA_H / 2);
   ctx.restore();
 
-  // 대쉬 잔상
   dashTrails.forEach(d => {
     ctx.save();
     ctx.globalAlpha = Math.max(0, d.life * 1.6);
@@ -1196,7 +1282,6 @@ function renderLoop(now) {
     ctx.restore();
   });
 
-  // 무기 예고 원 / 바닥 스폰 (노란 원은 작게, 무기 이미지만 캐릭터의 1.2배)
   if (room && room.weapon) {
     const w = room.weapon;
     if (w.state === "warn") {
@@ -1219,7 +1304,7 @@ function renderLoop(now) {
     } else if (w.state === "spawned") {
       const popScale = 1 + Math.sin(weaponSpawnAnim * Math.PI) * 0.5;
       const bounceY = -Math.sin(weaponSpawnAnim * Math.PI) * 24;
-      const wSize = Math.round(CHAL_CHAR_SIZE * 1.2); // 77px (캐릭터의 1.2배)
+      const wSize = Math.round(CHAL_CHAR_SIZE * 1.2);
       ctx.save();
       ctx.translate(w.x, w.y + bounceY);
       ctx.scale(popScale, popScale);
@@ -1239,7 +1324,6 @@ function renderLoop(now) {
     }
   }
 
-  // 공격 선딜레이 부채꼴
   if (atkTelegraph) {
     ctx.save();
     ctx.beginPath();
@@ -1251,7 +1335,6 @@ function renderLoop(now) {
     ctx.restore();
   }
 
-  // 공격 베기 이펙트
   slashEffects.forEach(s => {
     const p = 1 - s.life / 0.22;
     ctx.save();
@@ -1297,6 +1380,24 @@ function renderLoop(now) {
     ctx.lineWidth = 3;
     ctx.strokeText(f.text || "", f.x, f.y);
     ctx.fillText(f.text || "", f.x, f.y);
+    ctx.restore();
+  });
+
+  // 관전자 이모티콘 그리기
+  flyingEmotes.forEach(e => {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, e.life));
+    ctx.font = "44px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(e.emoji, e.x, e.y);
+    if (e.nick) {
+      ctx.font = "bold 12px sans-serif";
+      ctx.fillStyle = "#fff";
+      ctx.strokeStyle = "#000";
+      ctx.lineWidth = 3;
+      ctx.strokeText(e.nick, e.x, e.y + 22);
+      ctx.fillText(e.nick, e.x, e.y + 22);
+    }
     ctx.restore();
   });
 
@@ -1347,7 +1448,6 @@ function drawPlayer(x, y, p, isHost, facingAngle) {
   }
   ctx.restore();
 
-  // 무기를 들고 있다면 본인/상대 모두 캐릭터의 1.2배 크기로 손(바라보는 앞쪽)에 표시
   const w = room && room.weapon;
   const isHolding = w && w.state === "held" && (w.holder === key || w.holder === p.id);
   if (isHolding) {
