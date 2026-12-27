@@ -245,7 +245,6 @@
 </div>
 
 
-
  <script>
 const DB_URL = "https://yangraebabo2-default-rtdb.firebaseio.com";
 const MAX_PLAYERS = 9, ARENA_W = 1000, ARENA_H = 600, ROUND_TIME = 30, SHRINK_START = 15, MAX_SHRINK_RATIO = 0.58;
@@ -293,14 +292,11 @@ let room = null, queue = {}, lastPingMs = 0, lastSentX = -1, lastSentY = -1, las
 let localRoundLeft = ROUND_TIME, localMatchElapsed = 0, lastRoundStart = 0, lastEmoteTs = 0, flyingEmotes = [], lastEmoteCd = 0;
 const localMe = { x: HOST_SPAWN_X, y: HOST_SPAWN_Y, angle: 0, dashT: 0, dashCd: 0, dashDx: 0, dashDy: 0 };
 const interp = { host: { x: HOST_SPAWN_X, y: HOST_SPAWN_Y, tx: HOST_SPAWN_X, ty: HOST_SPAWN_Y }, challenger: { x: CHAL_SPAWN_X, y: CHAL_SPAWN_Y, tx: CHAL_SPAWN_X, ty: CHAL_SPAWN_Y } };
-const bossCd = { shockwave: 0, charge: 0, bossDash: 0, rage: 0 };
-let bossRageLeft = 0, pendingBossSkill = null, lastCam = { scale: 1, ox: 0, oy: 0 };
-let shakeMag = 0, floatTexts = [], atkTelegraph = null, slashEffects = [], weaponSpawnAnim = 0, prevWeaponState = "idle", localWeaponTimer = 0;
+const interpPlayers = {}, prevPos = {}, bossCd = { shockwave: 0, charge: 0, bossDash: 0, rage: 0 };
+let bossRageLeft = 0, pendingBossSkill = null, lastCam = { scale: 1, ox: 0, oy: 0 }, lastSendTs = 0, lastPickupReq = 0;
+let shakeMag = 0, floatTexts = [], atkTelegraph = null, slashEffects = [], localWeaponTimer = 0;
 const keys = {}, joy = { active: false, id: null, dx: 0, dy: 0, cx: 0, cy: 0 };
 let localAtkState = "idle", localAtkTimer = 0;
-const prevPos = {};
-const interpPlayers = {};
-let lastSendTs = 0;
 const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
 function resize() { cv.width = window.innerWidth; cv.height = window.innerHeight; }
 window.addEventListener("resize", resize); resize();
@@ -334,18 +330,12 @@ async function pickRandomBoss() { if (role !== "host" || !room || room.mode !== 
 async function setTeamSize(s) { if (role !== "host" || !room) return; await fb("room/teamSize", "PUT", s); }
 async function randomizeTeams() {
   if (role !== "host" || !room || room.mode !== "team") return;
-  const size = room.teamSize || 2;
-  const pool = [];
+  const size = room.teamSize || 2, pool = [];
   if (room.host?.id) pool.push(room.host.id);
   Object.values(queue).filter(q => q?.id && q.nick).forEach(q => pool.push(q.id));
   if (!pool.length) return;
-  const shuffled = [...pool].sort(() => Math.random() - 0.5);
-  const colors = ["red", "blue", "yellow"];
-  const newTeams = {};
-  shuffled.forEach((pid, idx) => {
-    const teamIdx = Math.floor(idx / size) % colors.length;
-    newTeams[pid] = colors[teamIdx];
-  });
+  const shuffled = [...pool].sort(() => Math.random() - 0.5), colors = ["red", "blue", "yellow"], newTeams = {};
+  shuffled.forEach((pid, idx) => { newTeams[pid] = colors[Math.floor(idx / size) % colors.length]; });
   await fb("room/teams", "PUT", newTeams);
 }
 async function setPlayerTeam(pid, c) { if (role !== "host" || !room || room.mode !== "team") return; await fb(`room/teams/${pid}`, "PUT", c); }
@@ -387,90 +377,46 @@ async function hostStartMatch() {
   const now = Date.now(), mode = room.mode || "normal", bHp = Math.max(10, parseInt(room.bossHp) || 20), teams = room.teams || {}, players = {};
   const all = []; if (room.host) all.push({ id: room.host.id, nick: room.host.nick, char: "yangrae" });
   Object.values(queue).filter(q => q?.id && q.nick).forEach(q => all.push({ id: q.id, nick: q.nick, char: q.char || "tannong" }));
-
-  const bossCorners = [
-    { x: 110, y: 100 }, { x: 890, y: 100 },
-    { x: 110, y: 500 }, { x: 890, y: 500 },
-    { x: 110, y: 300 }, { x: 890, y: 300 },
-    { x: 500, y: 85 },  { x: 500, y: 515 }
-  ].sort(() => Math.random() - 0.5);
-
-  const teamZones = [
-    { x: 140, y: 130 }, { x: 860, y: 470 },
-    { x: 860, y: 130 }, { x: 140, y: 470 }
-  ].sort(() => Math.random() - 0.5);
-  const teamZoneMap = {};
-  const teamMemberCount = {};
-  let zoneCursor = 0;
-  let cornerCursor = 0;
-
+  const bossCorners = [{x:110,y:100},{x:890,y:100},{x:110,y:500},{x:890,y:500},{x:110,y:300},{x:890,y:300},{x:500,y:85},{x:500,y:515}].sort(() => Math.random() - 0.5);
+  const teamZones = [{x:140,y:130},{x:860,y:470},{x:860,y:130},{x:140,y:470}].sort(() => Math.random() - 0.5);
+  const teamZoneMap = {}, teamMemberCount = {}; let zoneCursor = 0, cornerCursor = 0;
   all.forEach((p, idx) => {
-    const ib = mode === "boss" && room.bossId === p.id;
-    const assignedTeam = teams[p.id] || (idx % 2 === 0 ? "red" : "blue");
+    const ib = mode === "boss" && room.bossId === p.id, assignedTeam = teams[p.id] || (idx % 2 === 0 ? "red" : "blue");
     let sx = 500, sy = 300;
     if (mode === "boss") {
-      if (ib) { sx = 500; sy = 300; }
-      else {
-        const c = bossCorners[cornerCursor % bossCorners.length];
-        cornerCursor++;
-        sx = Math.max(50, Math.min(ARENA_W - 50, Math.round(c.x + (Math.random() - 0.5) * 45)));
-        sy = Math.max(50, Math.min(ARENA_H - 50, Math.round(c.y + (Math.random() - 0.5) * 45)));
-      }
+      if (!ib) { const c = bossCorners[cornerCursor++ % bossCorners.length]; sx = Math.max(50, Math.min(ARENA_W - 50, Math.round(c.x + (Math.random() - 0.5) * 45))); sy = Math.max(50, Math.min(ARENA_H - 50, Math.round(c.y + (Math.random() - 0.5) * 45))); }
     } else if (mode === "team") {
-      if (!teamZoneMap[assignedTeam]) {
-        teamZoneMap[assignedTeam] = teamZones[zoneCursor % teamZones.length];
-        zoneCursor++;
-      }
-      const z = teamZoneMap[assignedTeam];
-      const mi = teamMemberCount[assignedTeam] || 0;
-      teamMemberCount[assignedTeam] = mi + 1;
-      const ox = ((mi % 2) * 52) - 26;
-      const oy = (Math.floor(mi / 2) * 48) - 24;
-      sx = Math.max(50, Math.min(ARENA_W - 50, Math.round(z.x + ox)));
-      sy = Math.max(50, Math.min(ARENA_H - 50, Math.round(z.y + oy)));
+      if (!teamZoneMap[assignedTeam]) teamZoneMap[assignedTeam] = teamZones[zoneCursor++ % teamZones.length];
+      const z = teamZoneMap[assignedTeam], mi = teamMemberCount[assignedTeam] || 0; teamMemberCount[assignedTeam] = mi + 1;
+      sx = Math.max(50, Math.min(ARENA_W - 50, Math.round(z.x + ((mi % 2) * 52) - 26))); sy = Math.max(50, Math.min(ARENA_H - 50, Math.round(z.y + (Math.floor(mi / 2) * 48) - 24)));
     } else {
-      const a = (Math.PI * 2 * idx) / Math.max(1, all.length);
-      sx = Math.round(500 + Math.cos(a) * 280);
-      sy = Math.round(300 + Math.sin(a) * 180);
+      const a = (Math.PI * 2 * idx) / Math.max(1, all.length); sx = Math.round(500 + Math.cos(a) * 280); sy = Math.round(300 + Math.sin(a) * 180);
     }
     players[p.id] = { id: p.id, nick: p.nick, char: p.char, team: assignedTeam, x: sx, y: sy, angle: 0, hp: ib ? bHp : 3, maxHp: ib ? bHp : 3, alive: true, invul: now + 1000 };
   });
-  bossCd.shockwave = bossCd.charge = bossCd.bossDash = bossCd.rage = 0; bossRageLeft = 0; pendingBossSkill = null; localMatchElapsed = 0; localWeaponTimer = 0;
+  bossCd.shockwave = bossCd.charge = bossCd.bossDash = bossCd.rage = 0; bossRageLeft = 0; pendingBossSkill = null; localMatchElapsed = 0; localWeaponTimer = 0; lastRoundStart = now;
   await fb("room", "PATCH", { status: "playing", roundStart: now, kills: 0, paused: false, augChoices: null, winner: null, winText: null, bossDamage: null, bossSkill: null, players: mode === "normal" ? null : players, "host/hp": (mode === "boss" && room.bossId === room.host.id) ? bHp : 3, "host/maxHp": (mode === "boss" && room.bossId === room.host.id) ? bHp : 5 });
   document.getElementById("lobbyModal").style.display = "none";
 }
 async function returnToLobby() {
-  initAudio();
-  pendingBossSkill = null;
-  document.getElementById("resultModal").style.display = "none";
-  const now = Date.now();
+  initAudio(); pendingBossSkill = null; document.getElementById("resultModal").style.display = "none"; const now = Date.now();
   if (role === "host" && room) {
-    await fb("room", "PATCH", {
-      status: "waiting", paused: false, augChoices: null, challenger: null, players: null,
-      bossSkill: null, bossDamage: null, kills: 0, winner: null, winText: null,
-      weapon: { state: "idle", type: "w1", x: 500, y: 300, timer: 0, holder: null, holdLeft: 0 }
-    });
+    await fb("room", "PATCH", { status: "waiting", paused: false, augChoices: null, challenger: null, players: null, bossSkill: null, bossDamage: null, kills: 0, winner: null, winText: null, weapon: { state: "idle", type: "w1", x: 500, y: 300, timer: 0, holder: null, holdLeft: 0 } });
   } else if (role === "viewer") {
-    wasChallenger = false;
-    const entry = { id: myId, nick: myNick || "익명", char: myChar || "tannong", ping: now, joinedAt: now };
-    queue[myId] = entry;
-    await fb(`queue/${myId}`, "PUT", entry).catch(() => {});
+    wasChallenger = false; const entry = { id: myId, nick: myNick || "익명", char: myChar || "tannong", ping: now, joinedAt: now }; queue[myId] = entry; await fb(`queue/${myId}`, "PUT", entry).catch(() => {});
   }
-  openLobbyUI();
-  updateLobbyUI();
-  clearTimeout(syncTimer);
-  syncTimer = setTimeout(syncLoop, 80);
+  openLobbyUI(); updateLobbyUI(); clearTimeout(syncTimer); syncTimer = setTimeout(syncLoop, 80);
 }
 async function createHostRoom() {
   initAudio(); saveNick();
   const pw = document.getElementById("pwIn").value.trim(), goal = Math.max(1, Math.min(20, parseInt(document.getElementById("goalIn").value) || 3));
   if (pw !== "1231") return showErr("패스워드가 올바르지 않습니다.");
-  role = "host"; myChar = "yangrae"; localMe.x = HOST_SPAWN_X; localMe.y = HOST_SPAWN_Y; localMe.angle = 0; localWeaponTimer = 0; localRoundLeft = ROUND_TIME; lastRoundStart = 0; lastSentX = -1; lastSentY = -1; lastSentAngle = -99;
+  role = "host"; myChar = "yangrae"; localMe.x = HOST_SPAWN_X; localMe.y = HOST_SPAWN_Y; localMe.angle = 0; localWeaponTimer = 0; localRoundLeft = ROUND_TIME; localMatchElapsed = 0; lastRoundStart = 0; lastSentX = -1; lastSentY = -1; lastSentAngle = -99;
   const now = Date.now(), initRoom = { status: "waiting", mode: "normal", bossHp: 20, bossId: myId, teamSize: 2, teams: {}, goal, kills: 0, paused: false, augChoices: null, winner: null, winText: null, roundStart: now, kicked: null, augs: { shield: false, doubleDmg: false, missRate: 0, nextImcha: false }, weapon: { state: "idle", type: "w1", x: 500, y: 300, timer: 0, holder: null, holdLeft: 0 }, host: { id: myId, nick: myNick || "양래", char: "yangrae", x: HOST_SPAWN_X, y: HOST_SPAWN_Y, angle: 0, hp: 3, maxHp: 5, invul: 0, ping: now }, challenger: null };
   try { await fb("room", "PUT", initRoom); await fb("queue", "DELETE"); room = initRoom; queue = {}; startGame(); } catch (e) { showErr("서버 연결 실패: " + e.message); }
 }
 async function joinViewer(charKey) {
-  initAudio(); saveNick(); role = "viewer"; myChar = charKey || "tannong"; wasChallenger = false; localRoundLeft = ROUND_TIME; lastRoundStart = 0; localMe.x = CHAL_SPAWN_X; localMe.y = CHAL_SPAWN_Y; localMe.angle = Math.PI; lastSentX = -1; lastSentY = -1; lastSentAngle = -99;
+  initAudio(); saveNick(); role = "viewer"; myChar = charKey || "tannong"; wasChallenger = false; localRoundLeft = ROUND_TIME; localMatchElapsed = 0; lastRoundStart = 0; localMe.x = CHAL_SPAWN_X; localMe.y = CHAL_SPAWN_Y; localMe.angle = Math.PI; lastSentX = -1; lastSentY = -1; lastSentAngle = -99;
   try {
     const r = await fb("room", "GET"); if (!r || (r.status !== "waiting" && r.status !== "playing")) return showErr("아직 방장이 방을 개설하지 않았습니다.");
     const qNow = (await fb("queue", "GET")) || {}; if (Object.values(qNow).filter(q => q?.id && q.nick).length >= MAX_PLAYERS - 1) return showErr(`방이 꽉 찼습니다. (최대 ${MAX_PLAYERS}명)`);
@@ -493,32 +439,19 @@ async function syncLoop() {
     room = await fb("room", "GET"); lastPingMs = Math.round(performance.now() - t0); updateNetBadge(lastPingMs);
     if (!room) { if (role === "viewer") showResult("방 종료", "방장(양래)이 방을 나갔습니다.", true); return; }
     if (role === "viewer" && room.kicked?.[myId]) { fb(`room/kicked/${myId}`, "DELETE").catch(() => {}); showResult("추방됨", "방장(양래)에 의해 방에서 추방되었습니다.", true); return; }
-    if (room.status === "waiting") { openLobbyUI(); updateLobbyUI(); if (inGame) syncTimer = setTimeout(syncLoop, 350); return; }
+    if (room.status === "waiting") { openLobbyUI(); updateLobbyUI(); if (inGame) syncTimer = setTimeout(syncLoop, 400); return; }
     if (room.status === "playing") {
-      if (room.roundStart && room.roundStart !== lastRoundStart) {
-        lastRoundStart = room.roundStart;
-        localMatchElapsed = 0;
-        localRoundLeft = ROUND_TIME;
-      }
-      document.getElementById("lobbyModal").style.display = "none";
-      document.getElementById("resultModal").style.display = "none";
+      if (room.roundStart && room.roundStart !== lastRoundStart) { lastRoundStart = room.roundStart; localMatchElapsed = 0; localRoundLeft = ROUND_TIME; }
+      document.getElementById("lobbyModal").style.display = "none"; document.getElementById("resultModal").style.display = "none";
     }
     if (room.status === "ended") {
-      const resOpen = document.getElementById("resultModal").style.display === "flex";
-      const lobbyOpen = document.getElementById("lobbyModal").style.display === "flex";
-      if (!resOpen && !lobbyOpen) {
-        showResult(
-          room.winner === "host" ? "👑 양래 승리!" : (room.winner === "boss" ? "🦖 보스 승리!" : "🎉 승리!"),
-          room.winText || `최종 처치: ${room.kills || 0} / ${room.goal || 3}`,
-          false
-        );
-      }
+      const resOpen = document.getElementById("resultModal").style.display === "flex", lobbyOpen = document.getElementById("lobbyModal").style.display === "flex";
+      if (!resOpen && !lobbyOpen) showResult(room.winner === "host" ? "👑 양래 승리!" : (room.winner === "boss" ? "🦖 보스 승리!" : "🎉 승리!"), room.winText || `최종 처치: ${room.kills || 0} / ${room.goal || 3}`, false);
       if (lobbyOpen) updateLobbyUI();
-      if (inGame) syncTimer = setTimeout(syncLoop, 350);
+      if (inGame) syncTimer = setTimeout(syncLoop, 400);
       return;
     }
     if (room.emote?.ts > lastEmoteTs) { lastEmoteTs = room.emote.ts; flyingEmotes.push({ emoji: room.emote.emoji || "😂", nick: room.emote.nick || "", x: room.emote.x || 500, y: ARENA_H - 40, life: 1.8 }); }
-    if (room.weapon?.state === "spawned" && prevWeaponState !== "spawned") weaponSpawnAnim = 1.0; prevWeaponState = room.weapon?.state || "idle";
     if (room.host) { interp.host.tx = room.host.x; interp.host.ty = room.host.y; }
     if (room.challenger) { interp.challenger.tx = room.challenger.x; interp.challenger.ty = room.challenger.y; }
     if (room.players) {
@@ -535,23 +468,23 @@ async function syncLoop() {
         else if (wasChallenger || !queue[myId]?.nick) { wasChallenger = false; const e = { id: myId, nick: myNick, char: myChar, ping: now, joinedAt: now }; queue[myId] = e; fb(`queue/${myId}`, "PUT", e).catch(() => {}); }
       }
       if (role === "host") hostTick(now);
-      if (!room.paused && (role === "host" || amIC) && now - lastSendTs >= 85) {
+      if (!room.paused && (role === "host" || amIC) && now - lastSendTs >= 70) {
         const rx = Math.round(localMe.x), ry = Math.round(localMe.y), ra = Number(localMe.angle.toFixed(1));
-        if (Math.hypot(rx - lastSentX, ry - lastSentY) >= 4 || ra !== lastSentAngle) {
+        if (Math.hypot(rx - lastSentX, ry - lastSentY) >= 3 || ra !== lastSentAngle) {
           lastSendTs = now; lastSentX = rx; lastSentY = ry; lastSentAngle = ra;
-          fb(role === "host" ? "room/host" : "room/challenger", "PATCH", { x: rx, y: ry, angle: ra, ping: now }).catch(() => {});
+          fb(role === "host" ? "room/host" : "room/challenger", "PATCH", { x: rx, y: ry, angle: ra }).catch(() => {});
         }
       }
-    } else if (room.players?.[myId]?.alive && now - lastSendTs >= 85) {
+    } else if (room.players?.[myId]?.alive && now - lastSendTs >= 70) {
       const rx = Math.round(localMe.x), ry = Math.round(localMe.y), ra = Number(localMe.angle.toFixed(1));
-      if (Math.hypot(rx - lastSentX, ry - lastSentY) >= 4 || ra !== lastSentAngle) {
+      if (Math.hypot(rx - lastSentX, ry - lastSentY) >= 3 || ra !== lastSentAngle) {
         lastSendTs = now; lastSentX = rx; lastSentY = ry; lastSentAngle = ra;
         fb(`room/players/${myId}`, "PATCH", { x: rx, y: ry, angle: ra }).catch(() => {});
       }
     }
     updateHUD(amIC);
   } catch (_) { updateNetBadge(-1); }
-  if (inGame) syncTimer = setTimeout(syncLoop, 65);
+  if (inGame) syncTimer = setTimeout(syncLoop, 50);
 }
 function updateNetBadge(ms) { const el = document.getElementById("netBadge"); if (ms < 0) { el.textContent = "🔴 연결 불안정"; return; } el.textContent = `${ms < 120 ? "🟢" : ms < 280 ? "🟡" : "🔴"} ${ms}ms`; }
 async function hostTick(now) {
@@ -569,30 +502,13 @@ async function hostTick(now) {
 function openAugModal(choices) { const w = document.getElementById("augCards"); w.innerHTML = ""; (choices || []).forEach(c => { const d = document.createElement("div"); d.className = "aug-card"; d.innerHTML = `<div class="aug-icon">${c.icon}</div><div class="aug-name">${c.name}</div><div class="aug-desc">${c.desc}</div>`; d.onclick = () => selectAug(c.id); w.appendChild(d); }); document.getElementById("augModal").style.display = "flex"; }
 async function selectAug(id) { initAudio(); document.getElementById("augModal").style.display = "none"; if (!room || role !== "host") return; const a = room.augs || { shield: false, doubleDmg: false, missRate: 0, nextImcha: false }; let hp = room.host.hp || 3; if (id === "heal3") hp = Math.min(5, hp + 3); else if (id === "shield1") a.shield = true; else if (id === "doubleDmg") a.doubleDmg = true; else if (id === "doma") a.missRate = Math.min(30, (a.missRate || 0) + 10); else if (id === "imcha") a.nextImcha = true; await fb("room", "PATCH", { paused: false, augChoices: null, augs: a, "host/hp": hp }); }
 function renderBossDamageBoard() {
-  const b = document.getElementById("dmgBoard");
-  if (!room || room.mode !== "boss") { b.style.display = "none"; return; }
-  const dmgMap = room.bossDamage || {};
-  const list = [];
-  const sourcePlayers = room.players ? Object.values(room.players) : [];
-  const seen = new Set();
-  sourcePlayers.forEach(p => {
-    if (!p || p.id === room.bossId) return;
-    seen.add(p.id);
-    const rec = dmgMap[p.id];
-    list.push({ id: p.id, nick: p.nick || "익명", char: p.char || "tannong", dmg: rec ? (rec.dmg || 0) : 0 });
-  });
-  Object.entries(dmgMap).forEach(([pid, rec]) => {
-    if (seen.has(pid) || !rec) return;
-    list.push({ id: pid, nick: rec.nick || "익명", char: rec.char || "tannong", dmg: rec.dmg || 0 });
-  });
+  const b = document.getElementById("dmgBoard"); if (!room || room.mode !== "boss") { b.style.display = "none"; return; }
+  const dmgMap = room.bossDamage || {}, list = [], seen = new Set();
+  (room.players ? Object.values(room.players) : []).forEach(p => { if (!p || p.id === room.bossId) return; seen.add(p.id); const rec = dmgMap[p.id]; list.push({ id: p.id, nick: p.nick || "익명", char: p.char || "tannong", dmg: rec ? (rec.dmg || 0) : 0 }); });
+  Object.entries(dmgMap).forEach(([pid, rec]) => { if (seen.has(pid) || !rec) return; list.push({ id: pid, nick: rec.nick || "익명", char: rec.char || "tannong", dmg: rec.dmg || 0 }); });
   if (!list.length) { b.style.display = "none"; return; }
-  list.sort((a, c) => c.dmg - a.dmg);
-  const tot = list.reduce((s, r) => s + r.dmg, 0);
-  const md = ["🥇", "🥈", "🥉"];
-  b.innerHTML = list.map((r, i) => {
-    const pct = tot > 0 ? Math.round((r.dmg / tot) * 100) : 0;
-    return `<div class="dmg-row ${i===0 && r.dmg>0?'top1':''}"><span class="dmg-rank">${md[i]||(i+1)+'위'}</span><img class="dmg-avatar" src="${r.char||'tannong'}.png" onerror="this.style.display='none'"><span class="dmg-nick">${r.nick}</span><span class="dmg-val">${r.dmg} 딜 (${pct}%)</span></div>`;
-  }).join("");
+  list.sort((a, c) => c.dmg - a.dmg); const tot = list.reduce((s, r) => s + r.dmg, 0), md = ["🥇", "🥈", "🥉"];
+  b.innerHTML = list.map((r, i) => `<div class="dmg-row ${i===0 && r.dmg>0?'top1':''}"><span class="dmg-rank">${md[i]||(i+1)+'위'}</span><img class="dmg-avatar" src="${r.char||'tannong'}.png" onerror="this.style.display='none'"><span class="dmg-nick">${r.nick}</span><span class="dmg-val">${r.dmg} 딜 (${tot>0?Math.round((r.dmg/tot)*100):0}%)</span></div>`).join("");
   b.style.display = "flex";
 }
 function showResult(t, d, ko) { document.getElementById("lobbyModal").style.display = "none"; document.getElementById("resTitle").textContent = t; document.getElementById("resDesc").textContent = d; renderBossDamageBoard(); const b = document.getElementById("resBackBtn"); b.textContent = ko ? "로비로 돌아가기" : "대기실로 돌아가기"; b.onclick = ko ? leaveGame : returnToLobby; document.getElementById("resultModal").style.display = "flex"; }
@@ -619,16 +535,13 @@ function updateHUD(amIC) {
     qt.textContent = "생존목록 (ALIVE)"; ql.innerHTML = Object.values(room.players || {}).filter(p => p?.alive).map(p => `<div class="qitem ${mode==='boss'?(p.id===room.bossId?'is-boss':''):'t-'+(p.team||'red')}"><img class="qavatar" src="${p.char||'tannong'}.png" onerror="this.style.display='none'"><span>${p.id===room.bossId?'🦖 ':''}${p.nick}</span></div>`).join("");
   }
   const w = room.weapon || {}, mk = role === "host" ? "host" : "challenger", hw = ia && !bm && w.state === "held" && (w.holder === mk || w.holder === myId);
-  document.getElementById("atkBtn").classList.toggle("ready", hw);
-  document.getElementById("atkIcon").textContent = hw ? (weaponEmoji[w.type] || "⚔️") : "⚔️";
-  document.getElementById("atkTxt").textContent = hw ? `${Math.max(0, w.holdLeft || 0).toFixed(1)}s` : "무기없음";
+  document.getElementById("atkBtn").classList.toggle("ready", hw); document.getElementById("atkIcon").textContent = hw ? (weaponEmoji[w.type] || "⚔️") : "⚔️"; document.getElementById("atkTxt").textContent = hw ? `${Math.max(0, w.holdLeft || 0).toFixed(1)}s` : "무기없음";
   if (mode === "normal" && role === "host" && room.paused && room.augChoices) { if (document.getElementById("augModal").style.display !== "flex") openAugModal(room.augChoices); } else document.getElementById("augModal").style.display = "none";
 }
 function useBossSkill(type) {
   initAudio(); if (!inGame || !room || !amIBoss() || room.status !== "playing") return;
   if (type === "rage") { if (bossCd.rage > 0 || bossRageLeft > 0) return; bossRageLeft = 10; bossCd.rage = 20; pendingBossSkill = null; sfx.rage(); addFloat(localMe.x, localMe.y - 60, "🔥 분노! 이속 1.5배!", "#facc15"); return; }
-  if (bossCd[type] > 0) return; if (pendingBossSkill === type) { pendingBossSkill = null; return; }
-  pendingBossSkill = type; addFloat(localMe.x, localMe.y - 70, "🎯 나갈 위치를 터치하세요!", "#facc15");
+  if (bossCd[type] > 0) return; pendingBossSkill = pendingBossSkill === type ? null : type; if (pendingBossSkill) addFloat(localMe.x, localMe.y - 70, "🎯 나갈 위치를 터치하세요!", "#facc15");
 }
 async function fireBossSkillAt(cx, cy) {
   if (!pendingBossSkill || !inGame || !room || !amIBoss()) return; const type = pendingBossSkill; pendingBossSkill = null;
@@ -645,30 +558,12 @@ async function applyBossSkillDamage(sk) {
   const tgts = Object.values(room.players).filter(p => p?.alive && p.id !== room.bossId); let ac = 0;
   for (const t of tgts) {
     const dx = t.x - sk.x, dy = t.y - sk.y, d = Math.hypot(dx, dy); let hit = false;
-    if (sk.type === "shockwave") {
-      let df = Math.atan2(dy, dx) - sk.angle;
-      while (df > Math.PI) df -= Math.PI * 2;
-      while (df < -Math.PI) df += Math.PI * 2;
-      if (d <= 420 && Math.abs(df) <= Math.PI / 3) hit = true;
-    } else {
-      const c = Math.cos(-sk.angle), s = Math.sin(-sk.angle), lx = dx * c - dy * s, ly = dx * s + dy * c;
-      if (sk.type === "charge") {
-        if (lx >= 0 && lx <= 532 && Math.abs(ly) <= PLAYER_R * 1.68 * 1.4) hit = true;
-      } else {
-        if (lx >= 0 && lx <= 252 && Math.abs(ly) <= PLAYER_R * 1.4 * 1.4) hit = true;
-      }
-    }
-    if (hit) {
-      t.hp = Math.max(0, (t.hp || 1) - 1); t.alive = t.hp > 0;
-      fb(`room/players/${t.id}`, "PATCH", { hp: t.hp, alive: t.alive }).catch(() => {});
-    }
+    if (sk.type === "shockwave") { let df = Math.atan2(dy, dx) - sk.angle; while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2; if (d <= 420 && Math.abs(df) <= Math.PI / 3) hit = true; }
+    else { const c = Math.cos(-sk.angle), s = Math.sin(-sk.angle), lx = dx * c - dy * s, ly = dx * s + dy * c; if (sk.type === "charge" ? (lx >= 0 && lx <= 532 && Math.abs(ly) <= PLAYER_R * 1.68 * 1.4) : (lx >= 0 && lx <= 252 && Math.abs(ly) <= PLAYER_R * 1.4 * 1.4)) hit = true; }
+    if (hit) { t.hp = Math.max(0, (t.hp || 1) - 1); t.alive = t.hp > 0; fb(`room/players/${t.id}`, "PATCH", { hp: t.hp, alive: t.alive }).catch(() => {}); }
     if (t.alive) ac++;
   }
-  if (sk.type !== "shockwave") {
-    const st = sk.type === "charge" ? 364 : 196;
-    localMe.x = Math.max(PLAYER_R, Math.min(ARENA_W - PLAYER_R, localMe.x + Math.cos(sk.angle) * st));
-    localMe.y = Math.max(PLAYER_R, Math.min(ARENA_H - PLAYER_R, localMe.y + Math.sin(sk.angle) * st));
-  }
+  if (sk.type !== "shockwave") { const st = sk.type === "charge" ? 364 : 196; localMe.x = Math.max(PLAYER_R, Math.min(ARENA_W - PLAYER_R, localMe.x + Math.cos(sk.angle) * st)); localMe.y = Math.max(PLAYER_R, Math.min(ARENA_H - PLAYER_R, localMe.y + Math.sin(sk.angle) * st)); }
   if (!ac && tgts.length) await fb("room", "PATCH", { status: "ended", winner: "boss", winText: "보스가 모든 도전자를 처치했습니다!" });
 }
 window.addEventListener("keydown", e => { initAudio(); keys[e.code] = true; if (amIBoss()) { if (e.code === "Digit1") useBossSkill("shockwave"); if (e.code === "Digit2") useBossSkill("charge"); if (e.code === "Digit3") useBossSkill("bossDash"); if (e.code === "Digit4" || e.code === "ShiftLeft") useBossSkill("rage"); return; } if (e.code === "Space") { e.preventDefault(); triggerAttack(); } if (e.code === "ShiftLeft" || e.code === "ShiftRight") triggerDash(); });
@@ -687,69 +582,33 @@ function triggerDash() { initAudio(); if (!inGame || !room || room.status !== "p
 function triggerAttack() { initAudio(); if (!inGame || !room || room.status !== "playing" || room.paused || amIBoss()) return; const w = room.weapon || {}, mk = role === "host" ? "host" : "challenger"; if (w.state !== "held" || (w.holder !== mk && w.holder !== myId) || localAtkState !== "idle") return; localAtkState = "windup"; localAtkTimer = ATK_WINDUP; atkTelegraph = { x: localMe.x, y: localMe.y, angle: localMe.angle }; }
 async function executeAttackHit() {
   if (!room?.weapon) return;
-  slashEffects.push({ x: localMe.x, y: localMe.y, angle: localMe.angle, life: 0.22 });
-  sfx.swing();
-  localWeaponTimer = 0;
-  room.weapon.state = "idle";
-  room.weapon.holder = null;
+  slashEffects.push({ x: localMe.x, y: localMe.y, angle: localMe.angle, life: 0.22 }); sfx.swing(); localWeaponTimer = 0; room.weapon.state = "idle"; room.weapon.holder = null;
   fb("room/weapon", "PATCH", { state: "idle", holder: null, timer: 0, holdLeft: 0 }).catch(() => {});
   const mode = getCurMode();
   if (mode !== "normal") {
-    const mp = room.players?.[myId];
-    if (!mp) return;
+    const mp = room.players?.[myId]; if (!mp) return;
     for (const t of Object.values(room.players || {}).filter(p => p?.alive && p.id !== myId)) {
       if ((mode === "team" && t.team === mp.team) || (mode === "boss" && t.id !== room.bossId)) continue;
-      const isTargetBoss = (mode === "boss" && t.id === room.bossId);
-      let isHit = false;
+      const isTargetBoss = (mode === "boss" && t.id === room.bossId); let isHit = false;
       if (isTargetBoss) {
-        const bIsHost = (t.id === room.host?.id);
-        const bSize = (bIsHost ? HOST_CHAR_SIZE : CHAL_CHAR_SIZE) * 2.5;
-        const bim = imgs[t.char || (bIsHost ? "yangrae" : "tannong")];
-        const r = (bim?.ok && bim.naturalWidth > 0) ? (bim.naturalWidth / bim.naturalHeight) : 1;
-        let dw = bSize, dh = bSize;
-        if (r >= 1) dh = bSize / r; else dw = bSize * r;
+        const bIsHost = (t.id === room.host?.id), bSize = (bIsHost ? HOST_CHAR_SIZE : CHAL_CHAR_SIZE) * 2.5, bim = imgs[t.char || (bIsHost ? "yangrae" : "tannong")];
+        const r = (bim?.ok && bim.naturalWidth > 0) ? (bim.naturalWidth / bim.naturalHeight) : 1; let dw = bSize, dh = bSize; if (r >= 1) dh = bSize / r; else dw = bSize * r;
         const halfW = dw / 2, halfH = dh / 2;
-        const closestX = Math.max(t.x - halfW, Math.min(localMe.x, t.x + halfW));
-        const closestY = Math.max(t.y - halfH, Math.min(localMe.y, t.y + halfH));
-        if (Math.hypot(closestX - localMe.x, closestY - localMe.y) <= ATK_RANGE) isHit = true;
+        if (Math.hypot(Math.max(t.x - halfW, Math.min(localMe.x, t.x + halfW)) - localMe.x, Math.max(t.y - halfH, Math.min(localMe.y, t.y + halfH)) - localMe.y) <= ATK_RANGE) isHit = true;
       } else {
         const dx = t.x - localMe.x, dy = t.y - localMe.y;
-        if (Math.hypot(dx, dy) <= ATK_RANGE + PLAYER_R * 0.9) {
-          let df = Math.atan2(dy, dx) - localMe.angle;
-          while (df > Math.PI) df -= Math.PI * 2;
-          while (df < -Math.PI) df += Math.PI * 2;
-          if (Math.abs(df) <= 0.85) isHit = true;
-        }
+        if (Math.hypot(dx, dy) <= ATK_RANGE + PLAYER_R * 0.9) { let df = Math.atan2(dy, dx) - localMe.angle; while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2; if (Math.abs(df) <= 0.85) isHit = true; }
       }
       if (!isHit) continue;
-      t.hp = Math.max(0, Number(t.hp ?? 1) - 1);
-      t.alive = t.hp > 0;
-      sfx.hit(); shakeMag = 12; triggerHitFlash();
-      addFloat(t.x, t.y - 45, "-1", "#f87171");
+      t.hp = Math.max(0, Number(t.hp ?? 1) - 1); t.alive = t.hp > 0; sfx.hit(); shakeMag = 12; triggerHitFlash(); addFloat(t.x, t.y - 45, "-1", "#f87171");
       await fb(`room/players/${t.id}`, "PATCH", { hp: t.hp, alive: t.alive });
       if (isTargetBoss) {
-        room.bossDamage = room.bossDamage || {};
-        const dr = room.bossDamage[myId] || { nick: myNick, char: myChar, dmg: 0 };
-        dr.dmg++;
-        room.bossDamage[myId] = dr;
+        room.bossDamage = room.bossDamage || {}; const dr = room.bossDamage[myId] || { nick: myNick, char: myChar, dmg: 0 }; dr.dmg++; room.bossDamage[myId] = dr;
         fb(`room/bossDamage/${myId}`, "PUT", dr).catch(() => {});
-        if (!t.alive) {
-          sfx.kill();
-          await fb("room", "PATCH", { status: "ended", winner: "challenger", winText: "🎉 도전자가 보스를 처치했습니다!" });
-        }
+        if (!t.alive) { sfx.kill(); await fb("room", "PATCH", { status: "ended", winner: "challenger", winText: "🎉 도전자가 보스를 처치했습니다!" }); }
       } else if (mode === "team" && !t.alive) {
-        const alivePlayers = Object.values(room.players).filter(p => p?.alive && p.id !== t.id);
-        const at = new Set(alivePlayers.map(p => p.team || p.id));
-        if (alivePlayers.length <= 1 || at.size <= 1) {
-          const wt = alivePlayers[0]?.team || mp.team;
-          const ns = Object.values(room.players).filter(p => p?.team === wt).map(p => p.nick).join(", ");
-          sfx.kill();
-          await fb("room", "PATCH", {
-            status: "ended",
-            winner: "team",
-            winText: `🏆 ${TEAM_NAMES[wt] || wt} 승리!\n팀원: ${ns}`
-          });
-        }
+        const ap = Object.values(room.players).filter(p => p?.alive && p.id !== t.id), at = new Set(ap.map(p => p.team || p.id));
+        if (ap.length <= 1 || at.size <= 1) { const wt = ap[0]?.team || mp.team, ns = Object.values(room.players).filter(p => p?.team === wt).map(p => p.nick).join(", "); sfx.kill(); await fb("room", "PATCH", { status: "ended", winner: "team", winText: `🏆 ${TEAM_NAMES[wt] || wt} 승리!\n팀원: ${ns}` }); }
       }
     }
     return;
@@ -772,6 +631,11 @@ async function executeAttackHit() {
     } else await fb("room", "PATCH", { "host/hp": 0, status: "ended", winner: "challenger", winText: "도전자가 양래를 처치했습니다!", paused: false });
   } else await fb(`room/${tk}`, "PATCH", { hp: nh, invul: Date.now() + INVUL_HIT * 1000 });
 }
+function claimWeapon(holderId) {
+  const now = Date.now(); if (!room?.weapon || room.weapon.state !== "spawned" || now - lastPickupReq < 250) return;
+  lastPickupReq = now; room.weapon.state = "held"; room.weapon.holder = holderId; room.weapon.holdLeft = WEAPON_HOLD_TIME; localWeaponTimer = 0;
+  fb("room/weapon", "PATCH", { state: "held", holder: holderId, holdLeft: WEAPON_HOLD_TIME }).catch(() => {}); sfx.pickup();
+}
 function updateLocal(dt) {
   if (!room || room.status !== "playing" || room.paused) return; const mode = getCurMode();
   if (mode === "normal") { if (room.challenger) { if (room.roundStart !== lastRoundStart) { lastRoundStart = room.roundStart; localRoundLeft = ROUND_TIME; } localRoundLeft = Math.max(0, localRoundLeft - dt); } else localRoundLeft = ROUND_TIME; } else localMatchElapsed += dt;
@@ -785,16 +649,28 @@ function updateLocal(dt) {
     if (localMe.dashT > 0) { localMe.dashT -= dt; localMe.x += localMe.dashDx * DASH_SPEED * dt; localMe.y += localMe.dashDy * DASH_SPEED * dt; } else if (l > 0.01) { localMe.x += dx * cs * dt; localMe.y += dy * cs * dt; localMe.angle = Math.atan2(dy, dx); }
     localMe.x = Math.max(z.left + PLAYER_R, Math.min(z.right - PLAYER_R, localMe.x)); localMe.y = Math.max(z.top + PLAYER_R, Math.min(z.bottom - PLAYER_R, localMe.y));
   }
-  if (role === "host" && room.weapon && (mode !== "normal" || room.challenger)) {
-    const w = room.weapon, wt = mode === "boss" ? 1.0 : WEAPON_WARN_TIME, st = mode === "boss" ? BOSS_WEAPON_INTERVAL : WEAPON_SPAWN_TIME;
+  const w = room.weapon;
+  if (ia && !bm && w?.state === "spawned" && Math.hypot(localMe.x - w.x, localMe.y - w.y) < WEAPON_PICKUP_R) {
+    if (mode === "normal") {
+      const oppD = role === "host" && room.challenger ? Math.hypot(room.challenger.x - w.x, room.challenger.y - w.y) : Infinity;
+      const myD = Math.hypot(localMe.x - w.x, localMe.y - w.y);
+      if (myD <= oppD) claimWeapon(role === "host" ? "host" : "challenger");
+    } else claimWeapon(myId);
+  }
+  if (role === "host" && w && (mode !== "normal" || room.challenger)) {
+    const wt = mode === "boss" ? 1.0 : WEAPON_WARN_TIME, st = mode === "boss" ? BOSS_WEAPON_INTERVAL : WEAPON_SPAWN_TIME;
     if (w.state === "idle") { localWeaponTimer += dt; if (localWeaponTimer >= wt) { w.state = "warn"; w.type = ["w1","w2","w3"][Math.floor(Math.random()*3)]; w.x = Math.round(z.left + 60 + Math.random() * Math.max(10, z.width - 120)); w.y = Math.round(z.top + 60 + Math.random() * Math.max(10, z.height - 120)); fb("room/weapon", "PUT", w).catch(() => {}); sfx.warn(); } }
     else if (w.state === "warn") { localWeaponTimer += dt; if (localWeaponTimer >= st) { w.state = "spawned"; fb("room/weapon/state", "PUT", "spawned").catch(() => {}); } }
     else if (w.state === "spawned") {
-      if (mode === "normal") { if (Math.hypot(localMe.x - w.x, localMe.y - w.y) < WEAPON_PICKUP_R) { w.state = "held"; w.holder = "host"; w.holdLeft = WEAPON_HOLD_TIME; localWeaponTimer = 0; fb("room/weapon", "PUT", w).catch(() => {}); sfx.pickup(); } else if (room.challenger && Math.hypot(room.challenger.x - w.x, room.challenger.y - w.y) < WEAPON_PICKUP_R) { w.state = "held"; w.holder = "challenger"; w.holdLeft = WEAPON_HOLD_TIME; localWeaponTimer = 0; fb("room/weapon", "PUT", w).catch(() => {}); sfx.pickup(); } }
-      else for (const p of Object.values(room.players || {})) { if (!p?.alive || (mode === "boss" && p.id === room.bossId)) continue; const px = p.id === myId ? localMe.x : p.x, py = p.id === myId ? localMe.y : p.y; if (Math.hypot(px - w.x, py - w.y) < WEAPON_PICKUP_R) { w.state = "held"; w.holder = p.id; w.holdLeft = WEAPON_HOLD_TIME; localWeaponTimer = 0; fb("room/weapon", "PUT", w).catch(() => {}); sfx.pickup(); break; } }
+      let bestId = null, bestD = WEAPON_PICKUP_R;
+      if (mode === "normal") {
+        const hd = Math.hypot(localMe.x - w.x, localMe.y - w.y); if (hd < bestD) { bestD = hd; bestId = "host"; }
+        if (room.challenger) { const cd = Math.hypot(room.challenger.x - w.x, room.challenger.y - w.y); if (cd < bestD) { bestD = cd; bestId = "challenger"; } }
+      } else for (const p of Object.values(room.players || {})) { if (!p?.alive || (mode === "boss" && p.id === room.bossId)) continue; const px = p.id === myId ? localMe.x : p.x, py = p.id === myId ? localMe.y : p.y, d = Math.hypot(px - w.x, py - w.y); if (d < bestD) { bestD = d; bestId = p.id; } }
+      if (bestId) claimWeapon(bestId);
     } else if (w.state === "held") { localWeaponTimer += dt; w.holdLeft = Math.max(0, WEAPON_HOLD_TIME - localWeaponTimer); if (localWeaponTimer >= WEAPON_HOLD_TIME) { w.state = "idle"; w.holder = null; localWeaponTimer = 0; fb("room/weapon", "PUT", w).catch(() => {}); } }
   }
-  const lp = 1 - Math.exp(-12 * dt);
+  const lp = 1 - Math.exp(-15 * dt);
   interp.host.x += (interp.host.tx - interp.host.x) * lp; interp.host.y += (interp.host.ty - interp.host.y) * lp;
   interp.challenger.x += (interp.challenger.tx - interp.challenger.x) * lp; interp.challenger.y += (interp.challenger.ty - interp.challenger.y) * lp;
   Object.values(interpPlayers).forEach(ip => { ip.x += (ip.tx - ip.x) * lp; ip.y += (ip.ty - ip.y) * lp; });
@@ -806,12 +682,8 @@ function renderLoop(now) {
   ctx.save(); ctx.fillStyle = "#064e3b"; ctx.fillRect(0, 0, cv.width, cv.height);
   const baseScale = Math.min(cv.width / ARENA_W, cv.height / ARENA_H);
   let scale = baseScale, camX = ARENA_W / 2, camY = ARENA_H / 2;
-  if (mode === "boss") {
-    if (amIBoss()) { scale = baseScale * 0.96; camX = ARENA_W / 2; camY = ARENA_H / 2; }
-    else { scale = baseScale * 1.2; camX = localMe.x; camY = localMe.y; }
-  } else if (mode === "team") {
-    scale = baseScale * 1.2; camX = localMe.x; camY = localMe.y;
-  }
+  if (mode === "boss") { if (amIBoss()) { scale = baseScale * 0.96; } else { scale = baseScale * 1.2; camX = localMe.x; camY = localMe.y; } }
+  else if (mode === "team") { scale = baseScale * 1.2; camX = localMe.x; camY = localMe.y; }
   const ox = cv.width / 2 - camX * scale + (Math.random() - 0.5) * shakeMag, oy = cv.height / 2 - camY * scale + (Math.random() - 0.5) * shakeMag;
   lastCam.scale = scale; lastCam.ox = ox; lastCam.oy = oy; ctx.translate(ox, oy); ctx.scale(scale, scale);
   const curBg = mode === "team" ? imgs.bgTeam : (mode === "boss" ? imgs.bgBoss : imgs.bg);
@@ -821,42 +693,16 @@ function renderLoop(now) {
   if (room?.bossSkill && Date.now() < room.bossSkill.hitTs) {
     const sk = room.bossSkill, bl = Math.floor(Date.now() / 120) % 2 === 0 ? 0.48 : 0.18;
     ctx.save(); ctx.fillStyle = `rgba(239,68,68,${bl})`; ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 4;
-    if (sk.type === "shockwave") {
-      ctx.beginPath(); ctx.moveTo(sk.x, sk.y);
-      ctx.arc(sk.x, sk.y, 420, sk.angle - Math.PI / 3, sk.angle + Math.PI / 3);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
-    } else if (sk.type === "charge") {
-      ctx.translate(sk.x, sk.y); ctx.rotate(sk.angle);
-      const h = PLAYER_R * 2.4 * 1.4;
-      ctx.fillRect(0, -h / 2, 532, h); ctx.strokeRect(0, -h / 2, 532, h);
-    } else {
-      ctx.translate(sk.x, sk.y); ctx.rotate(sk.angle);
-      const h = PLAYER_R * 2 * 1.4;
-      ctx.fillRect(0, -h / 2, 252, h); ctx.strokeRect(0, -h / 2, 252, h);
-    }
+    if (sk.type === "shockwave") { ctx.beginPath(); ctx.moveTo(sk.x, sk.y); ctx.arc(sk.x, sk.y, 420, sk.angle - Math.PI / 3, sk.angle + Math.PI / 3); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    else { ctx.translate(sk.x, sk.y); ctx.rotate(sk.angle); const h = sk.type === "charge" ? PLAYER_R * 2.4 * 1.4 : PLAYER_R * 2 * 1.4, len = sk.type === "charge" ? 532 : 252; ctx.fillRect(0, -h / 2, len, h); ctx.strokeRect(0, -h / 2, len, h); }
     ctx.restore();
   }
   if (room?.weapon?.state === "held") {
-    const myKey = role === "host" ? "host" : "challenger";
-    if ((room.weapon.holder === myKey || room.weapon.holder === myId) && !amIBoss()) {
-      ctx.save(); ctx.translate(localMe.x, localMe.y); ctx.beginPath(); ctx.moveTo(0, 0);
-      ctx.arc(0, 0, ATK_RANGE, localMe.angle - 0.78, localMe.angle + 0.78);
-      ctx.closePath(); ctx.fillStyle = "rgba(250,204,21,.22)"; ctx.fill();
-      ctx.strokeStyle = "rgba(250,204,21,.75)"; ctx.lineWidth = 2.5; ctx.setLineDash([8, 6]); ctx.stroke(); ctx.restore();
-    }
+    const mk = role === "host" ? "host" : "challenger";
+    if ((room.weapon.holder === mk || room.weapon.holder === myId) && !amIBoss()) { ctx.save(); ctx.translate(localMe.x, localMe.y); ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, ATK_RANGE, localMe.angle - 0.78, localMe.angle + 0.78); ctx.closePath(); ctx.fillStyle = "rgba(250,204,21,.22)"; ctx.fill(); ctx.strokeStyle = "rgba(250,204,21,.75)"; ctx.lineWidth = 2.5; ctx.setLineDash([8, 6]); ctx.stroke(); ctx.restore(); }
   }
-  if (atkTelegraph) {
-    ctx.save(); ctx.translate(atkTelegraph.x, atkTelegraph.y); ctx.beginPath(); ctx.moveTo(0, 0);
-    ctx.arc(0, 0, ATK_RANGE, atkTelegraph.angle - 0.78, atkTelegraph.angle + 0.78);
-    ctx.closePath(); ctx.fillStyle = "rgba(250,204,21,.45)"; ctx.fill();
-    ctx.strokeStyle = "#facc15"; ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
-  }
-  slashEffects.forEach(s => {
-    ctx.save(); ctx.globalAlpha = Math.max(0, s.life / 0.22); ctx.translate(s.x, s.y); ctx.beginPath(); ctx.moveTo(0, 0);
-    ctx.arc(0, 0, ATK_RANGE, s.angle - 0.85, s.angle + 0.85);
-    ctx.closePath(); ctx.fillStyle = "rgba(255,255,255,.65)"; ctx.fill();
-    ctx.strokeStyle = "#fef08a"; ctx.lineWidth = 6; ctx.stroke(); ctx.restore();
-  });
+  if (atkTelegraph) { ctx.save(); ctx.translate(atkTelegraph.x, atkTelegraph.y); ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, ATK_RANGE, atkTelegraph.angle - 0.78, atkTelegraph.angle + 0.78); ctx.closePath(); ctx.fillStyle = "rgba(250,204,21,.45)"; ctx.fill(); ctx.strokeStyle = "#facc15"; ctx.lineWidth = 4; ctx.stroke(); ctx.restore(); }
+  slashEffects.forEach(s => { ctx.save(); ctx.globalAlpha = Math.max(0, s.life / 0.22); ctx.translate(s.x, s.y); ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, ATK_RANGE, s.angle - 0.85, s.angle + 0.85); ctx.closePath(); ctx.fillStyle = "rgba(255,255,255,.65)"; ctx.fill(); ctx.strokeStyle = "#fef08a"; ctx.lineWidth = 6; ctx.stroke(); ctx.restore(); });
   if (room?.weapon) {
     const w = room.weapon;
     if (w.state === "warn") { ctx.save(); ctx.translate(w.x, w.y); ctx.beginPath(); ctx.arc(0, 0, 51 * (1 + Math.sin(now * 0.012) * 0.14), 0, Math.PI * 2); ctx.fillStyle = "rgba(239,68,68,.28)"; ctx.fill(); ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 4; ctx.setLineDash([12, 8]); ctx.stroke(); ctx.restore(); }
@@ -872,53 +718,24 @@ function renderLoop(now) {
 }
 function drawPlayer(x, y, p, isHost, facingAngle, borderColor, isBoss) {
   const now = Date.now(), isWide = (getCurMode() === "team" || getCurMode() === "boss"), base = isHost ? HOST_CHAR_SIZE : CHAL_CHAR_SIZE, ms = isBoss ? base * 2.5 : (isWide ? base * 0.6 : base);
-  const pid = p.id || (isHost ? "host" : "challenger");
-  const prev = prevPos[pid] || { x, y, moving: 0 };
-  const moved = Math.hypot(x - prev.x, y - prev.y);
-  if (moved > 0.35) prev.moving = now + 130;
-  prev.x = x; prev.y = y; prevPos[pid] = prev;
-  const isMoving = now < prev.moving;
-  const wobble = isMoving ? Math.sin(now * 0.018) * 0.16 : 0;
-  const bounceY = isMoving ? -Math.abs(Math.sin(now * 0.018)) * 5 : 0;
-
-  ctx.save(); ctx.globalAlpha = (p.invul && now < p.invul && Math.floor(now / 80) % 2 === 0) ? 0.4 : 1.0;
-  ctx.translate(x, y + bounceY);
-  if (wobble) ctx.rotate(wobble);
-
+  const pid = p.id || (isHost ? "host" : "challenger"), prev = prevPos[pid] || { x, y, moving: 0 };
+  if (Math.hypot(x - prev.x, y - prev.y) > 0.35) prev.moving = now + 130; prev.x = x; prev.y = y; prevPos[pid] = prev;
+  const isMoving = now < prev.moving, wobble = isMoving ? Math.sin(now * 0.018) * 0.16 : 0, bounceY = isMoving ? -Math.abs(Math.sin(now * 0.018)) * 5 : 0;
+  ctx.save(); ctx.globalAlpha = (p.invul && now < p.invul && Math.floor(now / 80) % 2 === 0) ? 0.4 : 1.0; ctx.translate(x, y + bounceY); if (wobble) ctx.rotate(wobble);
   const im = imgs[p.char || (isHost ? "yangrae" : "tannong")];
-  if (im?.ok && im.naturalWidth > 0) {
-    const r = im.naturalWidth / im.naturalHeight; let dw = ms, dh = ms; if (r >= 1) dh = ms / r; else dw = ms * r;
-    if (borderColor) { ctx.shadowColor = borderColor; ctx.shadowBlur = isBoss ? 14 : 8; }
-    ctx.drawImage(im, -dw / 2, -dh / 2, dw, dh);
-    ctx.shadowBlur = 0;
-  } else {
-    ctx.beginPath(); ctx.arc(0, 0, PLAYER_R * (isBoss ? 2.5 : (isWide ? 0.6 : 1)), 0, Math.PI * 2);
-    ctx.fillStyle = isHost ? "#e11d48" : "#38bdf8"; ctx.fill();
-    if (borderColor) { ctx.strokeStyle = borderColor; ctx.lineWidth = isBoss ? 8 : 4; ctx.stroke(); }
-  }
+  if (im?.ok && im.naturalWidth > 0) { const r = im.naturalWidth / im.naturalHeight; let dw = ms, dh = ms; if (r >= 1) dh = ms / r; else dw = ms * r; if (borderColor) { ctx.shadowColor = borderColor; ctx.shadowBlur = isBoss ? 14 : 8; } ctx.drawImage(im, -dw / 2, -dh / 2, dw, dh); ctx.shadowBlur = 0; }
+  else { ctx.beginPath(); ctx.arc(0, 0, PLAYER_R * (isBoss ? 2.5 : (isWide ? 0.6 : 1)), 0, Math.PI * 2); ctx.fillStyle = isHost ? "#e11d48" : "#38bdf8"; ctx.fill(); if (borderColor) { ctx.strokeStyle = borderColor; ctx.lineWidth = isBoss ? 8 : 4; ctx.stroke(); } }
   ctx.restore();
-
   const w = room?.weapon, k = isHost ? "host" : "challenger";
   if (w?.state === "held" && (w.holder === k || w.holder === p.id)) {
     const wx = x + Math.cos(facingAngle) * ms * 0.45, wy = y + Math.sin(facingAngle) * ms * 0.45 + bounceY, ws = Math.round(ms * 0.9);
-    ctx.save(); ctx.translate(wx, wy); ctx.rotate(facingAngle + Math.PI / 4);
-    const wi = imgs[w.type || "w1"];
-    if (wi?.ok) ctx.drawImage(wi, -ws / 2, -ws / 2, ws, ws);
-    else { ctx.font = "32px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(weaponEmoji[w.type] || "⚔️", 0, 0); }
-    ctx.restore();
+    ctx.save(); ctx.translate(wx, wy); ctx.rotate(facingAngle + Math.PI / 4); const wi = imgs[w.type || "w1"];
+    if (wi?.ok) ctx.drawImage(wi, -ws / 2, -ws / 2, ws, ws); else { ctx.font = "32px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(weaponEmoji[w.type] || "⚔️", 0, 0); } ctx.restore();
   }
   const to = isBoss ? (ms * 0.56) : (isWide ? (isHost ? 56 : 44) : (isHost ? 78 : 60));
   ctx.font = `900 ${isWide ? 25 : 18}px sans-serif`; ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = isWide ? 5 : 4; ctx.lineJoin = "round";
   ctx.strokeText(p.nick || "익명", x, y - to); ctx.fillText(p.nick || "익명", x, y - to);
-  if (!isBoss) {
-    const mh = p.maxHp || (isHost ? 5 : 3), bw = 13, gap = 3, tw = mh * bw + (mh - 1) * gap;
-    for (let i = 0; i < mh; i++) {
-      ctx.fillStyle = i < (p.hp || 0) ? (isHost ? "#facc15" : "#4ade80") : "rgba(15,23,42,.8)";
-      ctx.fillRect(x - tw / 2 + i * (bw + gap), y - to + 8, bw, 8);
-      ctx.strokeStyle = "#000"; ctx.lineWidth = 1.5;
-      ctx.strokeRect(x - tw / 2 + i * (bw + gap), y - to + 8, bw, 8);
-    }
-  }
+  if (!isBoss) { const mh = p.maxHp || (isHost ? 5 : 3), bw = 13, gap = 3, tw = mh * bw + (mh - 1) * gap; for (let i = 0; i < mh; i++) { ctx.fillStyle = i < (p.hp || 0) ? (isHost ? "#facc15" : "#4ade80") : "rgba(15,23,42,.8)"; ctx.fillRect(x - tw / 2 + i * (bw + gap), y - to + 8, bw, 8); ctx.strokeStyle = "#000"; ctx.lineWidth = 1.5; ctx.strokeRect(x - tw / 2 + i * (bw + gap), y - to + 8, bw, 8); } }
 }
 </script>
 </body>
