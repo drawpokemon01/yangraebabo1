@@ -244,7 +244,6 @@
   </div>
 </div>
 
-
 <script>
 const DB_URL = "https://yangraebabo2-default-rtdb.firebaseio.com";
 const MAX_PLAYERS = 9, ARENA_W = 1000, ARENA_H = 600, ROUND_TIME = 30, SHRINK_START = 15, MAX_SHRINK_RATIO = 0.58;
@@ -491,7 +490,15 @@ async function syncLoop() {
     if (!room) { if (role === "viewer") showResult("방 종료", "방장(양래)이 방을 나갔습니다.", true); return; }
     if (role === "viewer" && room.kicked?.[myId]) { fb(`room/kicked/${myId}`, "DELETE").catch(() => {}); showResult("추방됨", "방장(양래)에 의해 방에서 추방되었습니다.", true); return; }
     if (room.status === "waiting") { openLobbyUI(); updateLobbyUI(); if (inGame) syncTimer = setTimeout(syncLoop, 180); return; }
-    if (room.status === "playing") { document.getElementById("lobbyModal").style.display = "none"; document.getElementById("resultModal").style.display = "none"; }
+    if (room.status === "playing") {
+      if (room.roundStart && room.roundStart !== lastRoundStart) {
+        lastRoundStart = room.roundStart;
+        localMatchElapsed = 0;
+        localRoundLeft = ROUND_TIME;
+      }
+      document.getElementById("lobbyModal").style.display = "none";
+      document.getElementById("resultModal").style.display = "none";
+    }
     if (room.status === "ended") {
       const resOpen = document.getElementById("resultModal").style.display === "flex";
       const lobbyOpen = document.getElementById("lobbyModal").style.display === "flex";
