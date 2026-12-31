@@ -12,7 +12,7 @@
   html, body { background: #090d16; font-family: sans-serif; height: 100%; width: 100%; overflow: hidden; position: fixed; inset: 0; touch-action: none; }
   #titleScreen { position: absolute; inset: 0; background: #0f172a url('title.png') center/cover no-repeat; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; text-align: center; padding-bottom: 45px; z-index: 5; }
   .overlay { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,.85) 0%, rgba(0,0,0,.25) 55%, transparent 100%); z-index: 0; }
-  .nick-box { position: absolute; top: 16px; right: 16px; z-index: 2; background: rgba(15,23,42,.88); border: 2px solid #38bdf8; border-radius: 14px; padding: 8px 12px; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(0,0,0,.5); }
+  .nick-box { position: absolute; top: 16px; right: 16px; z-index: 2; background: rgba(15,23,42,.88); border: 2px solid #38bdf8; border-radius: 14px; padding: 8px 12px; display: flex; align-items: center; gap: 8px; }
   .nick-label { color: #38bdf8; font-size: 12px; font-weight: bold; white-space: nowrap; }
   .nick-in { width: 115px; padding: 6px 8px; border-radius: 8px; border: 1px solid #64748b; background: #0f172a; color: #fff; font-size: 13px; font-weight: bold; outline: none; user-select: text; -webkit-user-select: text; }
   .box { position: relative; z-index: 1; padding: 10px 20px; display: flex; flex-direction: column; align-items: center; }
@@ -21,16 +21,15 @@
   .btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
   .btn1 { padding: 15px 32px; font-size: 17px; font-weight: bold; color: #fff; background: #e11d48; border: 2px solid #fff; border-radius: 14px; cursor: pointer; }
   .btn2 { padding: 15px 22px; font-size: 16px; font-weight: bold; color: #fff; background: rgba(15,23,42,.85); border: 2px solid #94a3b8; border-radius: 14px; cursor: pointer; }
-  .guide { position: absolute; bottom: 10px; font-size: 11px; color: #e2e8f0; z-index: 1; text-shadow: 0 1px 3px #000; }
+  .guide { position: absolute; bottom: 10px; font-size: 11px; color: #e2e8f0; z-index: 1; }
   #modal, #resultModal, #augModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.84); z-index: 25; justify-content: center; align-items: center; padding: 15px; }
   .mcard { background: #1e293b; border: 2px solid #38bdf8; border-radius: 20px; padding: 20px; width: 100%; max-width: 390px; color: #fff; position: relative; text-align: center; }
   .mclose { position: absolute; top: 12px; right: 15px; background: none; border: none; color: #94a3b8; font-size: 20px; cursor: pointer; }
   .vbtns { display: flex; gap: 10px; margin: 10px 0 14px; }
   .vbtn { flex: 1; padding: 12px; font-size: 15px; font-weight: bold; border-radius: 12px; cursor: pointer; color: #fff; border: 2px solid #fff; }
   .pwcol { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
-  .pwrow { display: flex; gap: 8px; }
-  .pwin { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid #64748b; background: #0f172a; color: #fff; font-size: 14px; user-select: text; -webkit-user-select: text; min-width: 0; }
-  .pwbtn { padding: 10px 14px; background: #db2777; color: #fff; font-weight: bold; border: none; border-radius: 10px; cursor: pointer; white-space: nowrap; }
+  .pwin { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid #64748b; background: #0f172a; color: #fff; font-size: 14px; user-select: text; -webkit-user-select: text; }
+  .pwbtn { padding: 10px 14px; background: #db2777; color: #fff; font-weight: bold; border: none; border-radius: 10px; cursor: pointer; }
   #err { color: #f87171; font-size: 12px; margin-top: 6px; display: none; }
   #dmgBoard { display: none; flex-direction: column; gap: 6px; margin: 12px 0 16px; max-height: 220px; overflow-y: auto; text-align: left; }
   .dmg-row { display: flex; align-items: center; gap: 8px; background: rgba(15,23,42,.9); border: 1px solid #475569; padding: 7px 10px; border-radius: 10px; font-size: 13px; font-weight: bold; }
@@ -40,26 +39,29 @@
   .dmg-nick { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dmg-val { color: #facc15; font-size: 12px; white-space: nowrap; }
   #lobbyModal { display: none; position: fixed; inset: 0; background: #0f172a url('title.png') center/cover no-repeat; z-index: 26; justify-content: center; align-items: center; padding: 14px; overflow-y: auto; }
-  #lobbyModal::before { content: ""; position: absolute; inset: 0; background: rgba(9,13,22,.72); backdrop-filter: blur(2px); z-index: 0; }
+  #lobbyModal::before { content: ""; position: absolute; inset: 0; background: rgba(9,13,22,.78); z-index: 0; }
   .lobby-wrap { position: relative; z-index: 1; display: flex; align-items: flex-start; justify-content: center; gap: 14px; width: 100%; max-width: 960px; flex-wrap: wrap; }
-  .boss-panel { display: none; flex-direction: column; gap: 10px; background: rgba(15,23,42,.92); border: 2px solid #f43f5e; border-radius: 18px; padding: 16px; width: 225px; color: #fff; box-shadow: 0 10px 24px rgba(0,0,0,.6); }
-  .boss-panel h3 { font-size: 15px; color: #fda4af; text-align: center; }
+  .side-panel { display: none; flex-direction: column; gap: 10px; background: rgba(15,23,42,.94); border: 2px solid #38bdf8; border-radius: 18px; padding: 16px; width: 225px; color: #fff; }
+  .side-panel.normal { border-color: #facc15; }
+  .side-panel.normal h3 { font-size: 15px; color: #facc15; text-align: center; }
+  .side-panel.boss { border-color: #f43f5e; }
+  .side-panel.boss h3 { font-size: 15px; color: #fda4af; text-align: center; }
+  .side-panel.team { border-color: #22c55e; }
+  .side-panel.team h3 { font-size: 15px; color: #86efac; text-align: center; margin-bottom: 2px; }
   .bp-row { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #cbd5e1; text-align: left; }
   .bp-in { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #64748b; background: #0f172a; color: #facc15; font-size: 15px; font-weight: 800; outline: none; user-select: text; -webkit-user-select: text; }
   .bp-fixed { background: rgba(244,63,94,.16); border: 1px solid rgba(244,63,94,.5); padding: 8px 10px; border-radius: 8px; font-size: 12px; font-weight: bold; color: #fecdd3; }
-  .team-panel { display: none; flex-direction: column; gap: 8px; background: rgba(15,23,42,.92); border: 2px solid #22c55e; border-radius: 18px; padding: 16px; width: 225px; color: #fff; box-shadow: 0 10px 24px rgba(0,0,0,.6); }
-  .team-panel h3 { font-size: 15px; color: #86efac; text-align: center; margin-bottom: 2px; }
   .tsize-btn { padding: 10px; border-radius: 10px; border: 2px solid #475569; background: #1e293b; color: #e2e8f0; font-size: 14px; font-weight: 800; cursor: pointer; }
-  .tsize-btn.active { border-color: #facc15; background: #16a34a; color: #fff; box-shadow: 0 0 10px rgba(34,197,94,.5); }
-  .lobby-card { background: rgba(15,23,42,.9); border: 2px solid #38bdf8; border-radius: 20px; padding: 18px; width: 100%; max-width: 430px; color: #fff; text-align: center; box-shadow: 0 12px 32px rgba(0,0,0,.65); }
+  .tsize-btn.active { border-color: #facc15; background: #16a34a; color: #fff; }
+  .lobby-card { background: rgba(15,23,42,.92); border: 2px solid #38bdf8; border-radius: 20px; padding: 18px; width: 100%; max-width: 430px; color: #fff; text-align: center; }
   .lobby-count { font-size: 13px; color: #facc15; font-weight: bold; margin: 6px 0 12px; }
   .lobby-list { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; margin-bottom: 14px; text-align: left; }
   .lobby-item { display: flex; align-items: center; gap: 10px; background: rgba(30,41,59,.95); border: 2px solid #475569; padding: 7px 10px; border-radius: 12px; font-size: 15px; font-weight: 800; }
-  .lobby-item.host { border-color: #facc15; background: linear-gradient(90deg, rgba(250,204,21,.22), rgba(30,41,59,.95)); }
-  .lobby-item.team-red { border-color: #ef4444; background: linear-gradient(90deg, rgba(239,68,68,.22), rgba(30,41,59,.95)); }
-  .lobby-item.team-blue { border-color: #3b82f6; background: linear-gradient(90deg, rgba(59,130,246,.22), rgba(30,41,59,.95)); }
-  .lobby-item.team-yellow { border-color: #eab308; background: linear-gradient(90deg, rgba(234,179,8,.22), rgba(30,41,59,.95)); }
-  .lobby-item.boss-target { border-color: #ef4444; box-shadow: 0 0 10px rgba(239,68,68,.55); }
+  .lobby-item.host { border-color: #facc15; background: rgba(250,204,21,.18); }
+  .lobby-item.team-red { border-color: #ef4444; background: rgba(239,68,68,.18); }
+  .lobby-item.team-blue { border-color: #3b82f6; background: rgba(59,130,246,.18); }
+  .lobby-item.team-yellow { border-color: #eab308; background: rgba(234,179,8,.18); }
+  .lobby-item.boss-target { border-color: #ef4444; }
   .lobby-avatar { width: 34px; height: 34px; border-radius: 8px; object-fit: contain; background: #0f172a; border: 1px solid rgba(255,255,255,.2); padding: 2px; flex-shrink: 0; }
   .lobby-nick { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lobby-role { margin-left: auto; font-size: 11px; color: #94a3b8; font-weight: bold; flex-shrink: 0; }
@@ -70,24 +72,22 @@
   .t-dot.red { background: #ef4444; }
   .t-dot.blue { background: #3b82f6; }
   .t-dot.yellow { background: #eab308; }
-  .t-dot.selected { border-color: #fff; box-shadow: 0 0 8px #fff; transform: scale(1.08); }
+  .t-dot.selected { border-color: #fff; transform: scale(1.08); }
   .kick-btn { margin-left: 6px; padding: 5px 9px; font-size: 11px; font-weight: bold; color: #fff; background: #e11d48; border: none; border-radius: 8px; cursor: pointer; flex-shrink: 0; }
-  .mode-panel { display: flex; flex-direction: column; gap: 8px; background: rgba(15,23,42,.92); border: 2px solid #38bdf8; border-radius: 18px; padding: 14px; width: 175px; color: #fff; box-shadow: 0 10px 24px rgba(0,0,0,.6); }
+  .mode-panel { display: flex; flex-direction: column; gap: 8px; background: rgba(15,23,42,.94); border: 2px solid #38bdf8; border-radius: 18px; padding: 14px; width: 175px; color: #fff; }
   .mode-panel h3 { font-size: 14px; color: #38bdf8; text-align: center; margin-bottom: 2px; }
   .mode-btn { padding: 12px 10px; border-radius: 12px; border: 2px solid #475569; background: #1e293b; color: #e2e8f0; font-size: 14px; font-weight: 800; cursor: pointer; }
-  .mode-btn.active { border-color: #facc15; background: linear-gradient(135deg,#e11d48,#be123c); color: #fff; box-shadow: 0 0 14px rgba(244,63,94,.55); }
+  .mode-btn.active { border-color: #facc15; background: #e11d48; color: #fff; }
   .mode-btn:disabled { cursor: default; opacity: .75; }
   #game { display: none; position: fixed; inset: 0; background: #064e3b; z-index: 10; }
   canvas { width: 100%; height: 100%; display: block; }
   #bossHpBar { display: none; position: fixed; top: 12px; left: 50%; transform: translateX(-50%); width: min(460px,56vw); z-index: 16; pointer-events: none; background: rgba(15,23,42,.88); border: 2px solid #ef4444; border-radius: 14px; padding: 6px 10px; }
   .bhp-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 900; color: #fecaca; margin-bottom: 4px; }
   .bhp-track { width: 100%; height: 14px; background: #0f172a; border-radius: 8px; overflow: hidden; border: 1px solid #7f1d1d; }
-  .bhp-fill { height: 100%; width: 100%; background: linear-gradient(90deg,#dc2626,#f43f5e,#fb7185); transition: width .12s; }
+  .bhp-fill { height: 100%; width: 100%; background: linear-gradient(90deg,#dc2626,#f43f5e,#fb7185); }
   .hud-left { position: fixed; top: 12px; left: 14px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; z-index: 15; }
   .pbadge { background: rgba(15,23,42,.85); border: 2px solid #38bdf8; color: #fff; padding: 6px 12px; border-radius: 16px; font-size: 13px; font-weight: bold; width: fit-content; }
   .spec-banner { background: rgba(234,179,8,.92); color: #0f172a; padding: 5px 12px; border-radius: 12px; font-size: 12px; font-weight: 900; display: none; width: fit-content; }
-  .aug-tags { display: flex; flex-wrap: wrap; gap: 4px; max-width: 260px; }
-  .aug-tag { background: rgba(219,39,119,.9); border: 1px solid #fbcfe8; color: #fff; font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 8px; }
   .hud-right { position: fixed; top: 12px; right: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; z-index: 15; }
   .hbtns { display: flex; gap: 6px; }
   .mbtn { padding: 7px 12px; font-size: 12px; font-weight: bold; color: #fff; background: rgba(15,23,42,.85); border: 1px solid #64748b; border-radius: 10px; cursor: pointer; }
@@ -99,25 +99,24 @@
   .qitem.t-red { border-color: #ef4444; background: rgba(239,68,68,.24); color: #fecaca; }
   .qitem.t-blue { border-color: #3b82f6; background: rgba(59,130,246,.24); color: #bfdbfe; }
   .qitem.t-yellow { border-color: #eab308; background: rgba(234,179,8,.24); color: #fef08a; }
-  .qitem.is-boss { border-color: #ef4444; background: linear-gradient(90deg, rgba(220,38,38,.4), rgba(15,23,42,.9)); color: #fde047; }
+  .qitem.is-boss { border-color: #ef4444; background: rgba(220,38,38,.35); color: #fde047; }
   .qavatar { width: 22px; height: 22px; border-radius: 6px; object-fit: contain; background: #0f172a; }
   #joy { position: fixed; bottom: 24px; left: 24px; width: 115px; height: 115px; background: rgba(255,255,255,.2); border: 2px solid rgba(255,255,255,.5); border-radius: 50%; touch-action: none; z-index: 30; }
   #knob { position: absolute; top: 50%; left: 50%; width: 48px; height: 48px; margin-top: -24px; margin-left: -24px; background: rgba(255,255,255,.85); border-radius: 50%; pointer-events: none; }
-  #dashBtn { position: fixed; bottom: 26px; right: 126px; width: 72px; height: 72px; border-radius: 50%; border: 3px solid #38bdf8; background: linear-gradient(135deg,#0284c7,#0369a1); color: #fff; font-size: 13px; font-weight: bold; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 30; touch-action: none; }
+  #dashBtn { position: fixed; bottom: 26px; right: 126px; width: 72px; height: 72px; border-radius: 50%; border: 3px solid #38bdf8; background: #0284c7; color: #fff; font-size: 13px; font-weight: bold; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 30; touch-action: none; }
   #dashBtn.cool { background: rgba(15,23,42,.7); border-color: #475569; color: #94a3b8; }
   #atkBtn { position: fixed; bottom: 26px; right: 24px; width: 90px; height: 90px; border-radius: 50%; border: 3px solid rgba(255,255,255,.4); background: rgba(15,23,42,.65); color: #94a3b8; font-size: 14px; font-weight: bold; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 30; touch-action: none; }
-  #atkBtn.ready { background: linear-gradient(135deg,#f43f5e,#e11d48); border-color: #fff; color: #fff; }
+  #atkBtn.ready { background: #e11d48; border-color: #fff; color: #fff; }
   #bossSkillBar { display: none; position: fixed; bottom: 24px; right: 20px; gap: 8px; z-index: 31; align-items: center; }
-  .bskill { width: 72px; height: 72px; border-radius: 16px; border: 2px solid #f43f5e; background: linear-gradient(135deg,#9f1239,#e11d48); color: #fff; font-size: 11px; font-weight: 900; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; cursor: pointer; }
-  .bskill.rage { border-color: #facc15; background: linear-gradient(135deg,#b45309,#eab308); color: #0f172a; }
-  .bskill.cool { background: rgba(15,23,42,.82); border-color: #475569; color: #94a3b8; }
+  .bskill { width: 72px; height: 72px; border-radius: 16px; border: 2px solid #f43f5e; background: #be123c; color: #fff; font-size: 11px; font-weight: 900; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; cursor: pointer; }
+  .bskill.rage { border-color: #facc15; background: #ca8a04; color: #0f172a; }
   .bskill-icon { font-size: 20px; }
-  #emoteBar { display: none; position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); gap: 8px; background: rgba(15,23,42,.82); border: 2px solid #facc15; padding: 8px 12px; border-radius: 999px; z-index: 30; }
+  #emoteBar { display: none; position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); gap: 8px; background: rgba(15,23,42,.85); border: 2px solid #facc15; padding: 8px 12px; border-radius: 999px; z-index: 30; }
   .ebtn { width: 46px; height: 46px; border-radius: 50%; border: 1px solid #64748b; background: #1e293b; font-size: 22px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-  #hitFlash { position: fixed; inset: 0; background: rgba(239,68,68,.42); box-shadow: inset 0 0 50px rgba(220,38,38,.9); pointer-events: none; opacity: 0; z-index: 22; }
+  #hitFlash { position: fixed; inset: 0; background: rgba(239,68,68,.4); pointer-events: none; opacity: 0; z-index: 22; }
   .aug-wrap { background: #0f172a; border: 2px solid #facc15; border-radius: 20px; padding: 18px; width: 100%; max-width: 580px; color: #fff; text-align: center; }
   .aug-cards { display: flex; gap: 10px; margin-top: 14px; justify-content: center; flex-wrap: wrap; }
-  .aug-card { flex: 1; min-width: 140px; background: linear-gradient(180deg,#1e293b,#0f172a); border: 2px solid #38bdf8; border-radius: 14px; padding: 14px 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .aug-card { flex: 1; min-width: 140px; background: #1e293b; border: 2px solid #38bdf8; border-radius: 14px; padding: 14px 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; }
   .aug-icon { font-size: 32px; }
   .aug-name { font-size: 14px; font-weight: 900; color: #facc15; }
   .aug-desc { font-size: 11px; color: #cbd5e1; line-height: 1.35; }
@@ -149,10 +148,7 @@
     <hr style="border-color:#334155;margin:12px 0">
     <div style="font-size:12px;color:#cbd5e1">방장(양래) 방 개설</div>
     <div class="pwcol">
-      <div class="pwrow">
-        <input type="password" id="pwIn" class="pwin" placeholder="패스워드 입력">
-        <input type="number" id="goalIn" class="pwin" style="max-width:85px" value="3" min="1" max="20" title="목표 처치 수">
-      </div>
+      <input type="password" id="pwIn" class="pwin" placeholder="패스워드 입력">
       <button class="pwbtn" onclick="createHostRoom()">👑 방장 양래로 방 개설</button>
     </div>
     <div id="err"></div>
@@ -160,14 +156,22 @@
 </div>
 <div id="lobbyModal">
   <div class="lobby-wrap">
-    <div class="boss-panel" id="bossPanel">
+    <div class="side-panel normal" id="normalPanel">
+      <h3>⚔️ 일반 모드 설정</h3>
+      <div class="bp-row">
+        <label>우승 조건 (최소 3명 처치)</label>
+        <input type="number" id="goalIn" class="bp-in" value="3" min="3" max="20" onchange="updateGoalConfig()">
+      </div>
+      <div style="font-size:11px;color:#94a3b8;line-height:1.4">※ 방장(양래)이 목표 처치 수를 달성하면 우승합니다.</div>
+    </div>
+    <div class="side-panel boss" id="bossPanel">
       <h3>🦖 양래 전용 설정</h3>
       <div class="bp-row"><label>보스 HP (최소 10 이상)</label><input type="number" id="bossHpIn" class="bp-in" value="20" min="10" max="999" onchange="updateBossConfig()"></div>
       <div class="bp-fixed">🐢 보스 이동속도: 느림<br><span style="font-size:11px;color:#fda4af">(기존 속도의 70% 고정)</span></div>
       <button class="mode-btn" style="padding:9px;font-size:13px;background:#7c3aed;border-color:#c4b5fd;color:#fff" onclick="pickRandomBoss()">🎲 보스 랜덤 지정</button>
       <div style="font-size:11px;color:#94a3b8;line-height:1.4">※ 목록의 <b style="color:#facc15">[보스 지정]</b> 버튼으로 보스를 고르세요.</div>
     </div>
-    <div class="team-panel" id="teamPanel">
+    <div class="side-panel team" id="teamPanel">
       <h3>🤝 팀전 설정</h3>
       <button class="mode-btn" style="padding:10px;font-size:13px;background:#7c3aed;border-color:#c4b5fd;color:#fff" onclick="randomizeTeams()">🎲 랜덤 팀 배정</button>
       <button class="tsize-btn" id="tsize2" onclick="setTeamSize(2)">2인 1팀</button>
@@ -217,7 +221,6 @@
     <div class="pbadge" id="netBadge">🟢 연결중... (--ms)</div>
     <div class="pbadge" id="scoreBadge" style="border-color:#facc15">🏆 처치: 0 / 3</div>
     <div class="spec-banner" id="specBanner">👀 관전 모드 (대기 중)</div>
-    <div class="aug-tags" id="augTags"></div>
   </div>
   <div class="hud-right">
     <div class="hbtns">
@@ -243,7 +246,6 @@
     <button class="ebtn" onclick="sendEmote('👍')">👍</button>
   </div>
 </div>
-
 
  <script>
 const DB_URL = "https://yangraebabo2-default-rtdb.firebaseio.com";
@@ -293,8 +295,8 @@ let localRoundLeft = ROUND_TIME, localMatchElapsed = 0, lastRoundStart = 0, last
 const localMe = { x: HOST_SPAWN_X, y: HOST_SPAWN_Y, angle: 0, dashT: 0, dashCd: 0, dashDx: 0, dashDy: 0 };
 const interp = { host: { x: HOST_SPAWN_X, y: HOST_SPAWN_Y, tx: HOST_SPAWN_X, ty: HOST_SPAWN_Y }, challenger: { x: CHAL_SPAWN_X, y: CHAL_SPAWN_Y, tx: CHAL_SPAWN_X, ty: CHAL_SPAWN_Y } };
 const interpPlayers = {}, prevPos = {}, bossCd = { shockwave: 0, charge: 0, bossDash: 0, rage: 0 };
-let bossRageLeft = 0, pendingBossSkill = null, lastCam = { scale: 1, ox: 0, oy: 0 }, lastSendTs = 0, lastPickupReq = 0;
-let shakeMag = 0, floatTexts = [], atkTelegraph = null, slashEffects = [], localWeaponTimer = 0;
+let bossRageLeft = 0, pendingBossSkill = null, lastCam = { scale: 1, ox: 0, oy: 0 }, lastSendTs = 0, lastHudKey = "";
+let shakeMag = 0, floatTexts = [], atkTelegraph = null, slashEffects = [], localWeaponTimer = 0, lastHitTs = 0;
 const keys = {}, joy = { active: false, id: null, dx: 0, dy: 0, cx: 0, cy: 0 };
 let localAtkState = "idle", localAtkTimer = 0;
 const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
@@ -303,11 +305,12 @@ window.addEventListener("resize", resize); resize();
 function isBossPlayer(pid) { return room && room.mode === "boss" && room.bossId === pid; }
 function amIBoss() { return isBossPlayer(myId); }
 function getCurMode() { return (room && room.mode) || "normal"; }
-function getTimeLeft() { if (!room) return ROUND_TIME; return getCurMode() === "normal" ? (room.challenger ? Math.max(0, localRoundLeft) : ROUND_TIME) : Math.max(0, Math.floor(localMatchElapsed)); }
+function getServerElapsed() { if (!room?.roundStart) return localMatchElapsed; return Math.max(0, (Date.now() - room.roundStart) / 1000); }
+function getTimeLeft() { if (!room) return ROUND_TIME; return getCurMode() === "normal" ? (room.challenger ? Math.max(0, localRoundLeft) : ROUND_TIME) : Math.floor(getServerElapsed()); }
 function getZone() {
   const mode = getCurMode(); let shrink = 0;
   if (mode === "normal") { const t = getTimeLeft(); if (t <= SHRINK_START) shrink = Math.max(0, Math.min(1, (SHRINK_START - t) / SHRINK_START)) * MAX_SHRINK_RATIO; }
-  else if (mode === "team" && localMatchElapsed > TEAM_SHRINK_START) { shrink = Math.max(0, Math.min(1, (localMatchElapsed - TEAM_SHRINK_START) / 30)) * TEAM_MAX_SHRINK_RATIO; }
+  else if (mode === "team") { const el = getServerElapsed(); if (el > TEAM_SHRINK_START) shrink = Math.max(0, Math.min(1, (el - TEAM_SHRINK_START) / 30)) * TEAM_MAX_SHRINK_RATIO; }
   const px = (ARENA_W / 2) * shrink, py = (ARENA_H / 2) * shrink;
   return { left: px, right: ARENA_W - px, top: py, bottom: ARENA_H - py, width: ARENA_W - px * 2, height: ARENA_H - py * 2, shrinking: shrink > 0.001 };
 }
@@ -321,9 +324,10 @@ async function toggleFS() {
   else { try { if (screen.orientation?.unlock) screen.orientation.unlock(); const x = document.exitFullscreen || document.webkitExitFullscreen; if (x) await x.call(document); } catch (_) {} }
 }
 function addFloat(x, y, text, color = "#facc15") { floatTexts.push({ x, y, text, color, life: 0.9 }); }
-function triggerHitFlash() { const f = document.getElementById("hitFlash"); f.style.transition = "none"; f.style.opacity = "1"; requestAnimationFrame(() => { f.style.transition = "opacity .25s ease-out"; f.style.opacity = "0"; }); }
+function triggerHitFlash() { const f = document.getElementById("hitFlash"); f.style.transition = "none"; f.style.opacity = "1"; requestAnimationFrame(() => { f.style.transition = "opacity .22s ease-out"; f.style.opacity = "0"; }); }
 async function fb(path, method = "GET", body = null) { const opt = { method, headers: { "Content-Type": "application/json" } }; if (body !== null) opt.body = JSON.stringify(body); const res = await fetch(`${DB_URL}/${path}.json`, opt); if (!res.ok) throw new Error("HTTP " + res.status); return await res.json(); }
-async function setRoomMode(mode) { if (role !== "host" || !room) return; await fb("room", "PATCH", { mode, bossHp: Math.max(10, parseInt(document.getElementById("bossHpIn")?.value) || 20), bossId: room.bossId || room.host?.id || myId, teamSize: room.teamSize || 2 }); }
+async function setRoomMode(mode) { if (role !== "host" || !room) return; await fb("room", "PATCH", { mode, goal: Math.max(3, parseInt(document.getElementById("goalIn")?.value) || 3), bossHp: Math.max(10, parseInt(document.getElementById("bossHpIn")?.value) || 20), bossId: room.bossId || room.host?.id || myId, teamSize: room.teamSize || 2 }); }
+async function updateGoalConfig() { if (role !== "host" || !room) return; const el = document.getElementById("goalIn"); let g = Math.max(3, Math.min(20, parseInt(el.value) || 3)); el.value = g; await fb("room/goal", "PUT", g); }
 async function updateBossConfig() { if (role !== "host" || !room) return; const el = document.getElementById("bossHpIn"); let hp = Math.max(10, parseInt(el.value) || 20); el.value = hp; await fb("room/bossHp", "PUT", hp); }
 async function setBossPlayer(pid) { if (role !== "host" || !room || room.mode !== "boss") return; await fb("room/bossId", "PUT", pid); }
 async function pickRandomBoss() { if (role !== "host" || !room || room.mode !== "boss") return; const pool = []; if (room.host?.id) pool.push(room.host); Object.values(queue).forEach(q => { if (q?.id && q.nick) pool.push(q); }); if (!pool.length) return; await fb("room/bossId", "PUT", pool[Math.floor(Math.random() * pool.length)].id); }
@@ -348,8 +352,10 @@ function updateLobbyUI() {
   document.getElementById("modeBoss").classList.toggle("active", m === "boss");
   document.getElementById("modeTeam").classList.toggle("active", m === "team");
   ["modeNormal", "modeBoss", "modeTeam"].forEach(id => { document.getElementById(id).disabled = role !== "host"; });
+  document.getElementById("normalPanel").style.display = (role === "host" && m === "normal") ? "flex" : "none";
   document.getElementById("bossPanel").style.display = (role === "host" && m === "boss") ? "flex" : "none";
   document.getElementById("teamPanel").style.display = (role === "host" && m === "team") ? "flex" : "none";
+  if (room.goal && document.activeElement.id !== "goalIn") document.getElementById("goalIn").value = Math.max(3, room.goal);
   if (room.bossHp && document.activeElement.id !== "bossHpIn") document.getElementById("bossHpIn").value = room.bossHp;
   const ts = room.teamSize || 2;
   document.getElementById("tsize2").classList.toggle("active", ts === 2);
@@ -374,7 +380,7 @@ function updateLobbyUI() {
 async function kickPlayer(pid, pnick) { if (role !== "host" || !pid || !confirm(`'${pnick}' 님을 추방할까요?`)) return; try { await fb(`queue/${pid}`, "DELETE"); await fb(`room/kicked/${pid}`, "PUT", Date.now()); delete queue[pid]; updateLobbyUI(); } catch (_) {} }
 async function hostStartMatch() {
   initAudio(); if (role !== "host" || !room) return;
-  const now = Date.now(), mode = room.mode || "normal", bHp = Math.max(10, parseInt(room.bossHp) || 20), teams = room.teams || {}, players = {};
+  const now = Date.now(), mode = room.mode || "normal", goal = Math.max(3, parseInt(document.getElementById("goalIn")?.value) || room.goal || 3), bHp = Math.max(10, parseInt(room.bossHp) || 20), teams = room.teams || {}, players = {};
   const all = []; if (room.host) all.push({ id: room.host.id, nick: room.host.nick, char: "yangrae" });
   Object.values(queue).filter(q => q?.id && q.nick).forEach(q => all.push({ id: q.id, nick: q.nick, char: q.char || "tannong" }));
   const bossCorners = [{x:110,y:100},{x:890,y:100},{x:110,y:500},{x:890,y:500},{x:110,y:300},{x:890,y:300},{x:500,y:85},{x:500,y:515}].sort(() => Math.random() - 0.5);
@@ -395,7 +401,7 @@ async function hostStartMatch() {
     players[p.id] = { id: p.id, nick: p.nick, char: p.char, team: assignedTeam, x: sx, y: sy, angle: 0, hp: ib ? bHp : 3, maxHp: ib ? bHp : 3, alive: true, invul: now + 1000 };
   });
   bossCd.shockwave = bossCd.charge = bossCd.bossDash = bossCd.rage = 0; bossRageLeft = 0; pendingBossSkill = null; localMatchElapsed = 0; localWeaponTimer = 0; lastRoundStart = now;
-  await fb("room", "PATCH", { status: "playing", roundStart: now, kills: 0, paused: false, augChoices: null, winner: null, winText: null, bossDamage: null, bossSkill: null, players: mode === "normal" ? null : players, "host/hp": (mode === "boss" && room.bossId === room.host.id) ? bHp : 3, "host/maxHp": (mode === "boss" && room.bossId === room.host.id) ? bHp : 5 });
+  await fb("room", "PATCH", { status: "playing", roundStart: now, goal, kills: 0, paused: false, augChoices: null, winner: null, winText: null, bossDamage: null, bossSkill: null, players: mode === "normal" ? null : players, "host/hp": (mode === "boss" && room.bossId === room.host.id) ? bHp : 3, "host/maxHp": (mode === "boss" && room.bossId === room.host.id) ? bHp : 5 });
   document.getElementById("lobbyModal").style.display = "none";
 }
 async function returnToLobby() {
@@ -409,10 +415,10 @@ async function returnToLobby() {
 }
 async function createHostRoom() {
   initAudio(); saveNick();
-  const pw = document.getElementById("pwIn").value.trim(), goal = Math.max(1, Math.min(20, parseInt(document.getElementById("goalIn").value) || 3));
+  const pw = document.getElementById("pwIn").value.trim();
   if (pw !== "1231") return showErr("패스워드가 올바르지 않습니다.");
   role = "host"; myChar = "yangrae"; localMe.x = HOST_SPAWN_X; localMe.y = HOST_SPAWN_Y; localMe.angle = 0; localWeaponTimer = 0; localRoundLeft = ROUND_TIME; localMatchElapsed = 0; lastRoundStart = 0; lastSentX = -1; lastSentY = -1; lastSentAngle = -99;
-  const now = Date.now(), initRoom = { status: "waiting", mode: "normal", bossHp: 20, bossId: myId, teamSize: 2, teams: {}, goal, kills: 0, paused: false, augChoices: null, winner: null, winText: null, roundStart: now, kicked: null, augs: { shield: false, doubleDmg: false, missRate: 0, nextImcha: false }, weapon: { state: "idle", type: "w1", x: 500, y: 300, timer: 0, holder: null, holdLeft: 0 }, host: { id: myId, nick: myNick || "양래", char: "yangrae", x: HOST_SPAWN_X, y: HOST_SPAWN_Y, angle: 0, hp: 3, maxHp: 5, invul: 0, ping: now }, challenger: null };
+  const now = Date.now(), initRoom = { status: "waiting", mode: "normal", bossHp: 20, bossId: myId, teamSize: 2, teams: {}, goal: 3, kills: 0, paused: false, augChoices: null, winner: null, winText: null, roundStart: now, kicked: null, augs: { shield: false, doubleDmg: false, missRate: 0, nextImcha: false }, weapon: { state: "idle", type: "w1", x: 500, y: 300, timer: 0, holder: null, holdLeft: 0 }, host: { id: myId, nick: myNick || "양래", char: "yangrae", x: HOST_SPAWN_X, y: HOST_SPAWN_Y, angle: 0, hp: 3, maxHp: 5, invul: 0, ping: now }, challenger: null };
   try { await fb("room", "PUT", initRoom); await fb("queue", "DELETE"); room = initRoom; queue = {}; startGame(); } catch (e) { showErr("서버 연결 실패: " + e.message); }
 }
 async function joinViewer(charKey) {
@@ -475,7 +481,7 @@ async function syncLoop() {
           fb(role === "host" ? "room/host" : "room/challenger", "PATCH", { x: rx, y: ry, angle: ra }).catch(() => {});
         }
       }
-    } else if (room.players?.[myId]?.alive && now - lastSendTs >= 70) {
+    } else if (room.status === "playing" && room.players?.[myId]?.alive && now - lastSendTs >= 70) {
       const rx = Math.round(localMe.x), ry = Math.round(localMe.y), ra = Number(localMe.angle.toFixed(1));
       if (Math.hypot(rx - lastSentX, ry - lastSentY) >= 3 || ra !== lastSentAngle) {
         lastSendTs = now; lastSentX = rx; lastSentY = ry; lastSentAngle = ra;
@@ -484,7 +490,7 @@ async function syncLoop() {
     }
     updateHUD(amIC);
   } catch (_) { updateNetBadge(-1); }
-  if (inGame) syncTimer = setTimeout(syncLoop, 50);
+  if (inGame) syncTimer = setTimeout(syncLoop, 55);
 }
 function updateNetBadge(ms) { const el = document.getElementById("netBadge"); if (ms < 0) { el.textContent = "🔴 연결 불안정"; return; } el.textContent = `${ms < 120 ? "🟢" : ms < 280 ? "🟡" : "🔴"} ${ms}ms`; }
 async function hostTick(now) {
@@ -514,25 +520,26 @@ function renderBossDamageBoard() {
 function showResult(t, d, ko) { document.getElementById("lobbyModal").style.display = "none"; document.getElementById("resTitle").textContent = t; document.getElementById("resDesc").textContent = d; renderBossDamageBoard(); const b = document.getElementById("resBackBtn"); b.textContent = ko ? "로비로 돌아가기" : "대기실로 돌아가기"; b.onclick = ko ? leaveGame : returnToLobby; document.getElementById("resultModal").style.display = "flex"; }
 function updateHUD(amIC) {
   if (!room) return; const mode = getCurMode(), bm = amIBoss(), ia = mode === "normal" ? (role === "host" || amIC) : room.players?.[myId]?.alive;
-  document.getElementById("scoreBadge").textContent = mode === "normal" ? `🏆 처치: ${room.kills||0} / ${room.goal||3}` : (mode === "boss" ? "🦖 보스 레이드" : `🤝 팀전 (${room.teamSize||2}인 1팀)`);
+  document.getElementById("scoreBadge").textContent = mode === "normal" ? `🏆 처치: ${room.kills||0} / ${Math.max(3, room.goal||3)}` : (mode === "boss" ? "🦖 보스 레이드" : `🤝 팀전 (${room.teamSize||2}인 1팀)`);
   document.getElementById("specBanner").style.display = ia ? "none" : "block"; document.getElementById("joy").style.display = ia ? "block" : "none"; document.getElementById("emoteBar").style.display = ia ? "none" : "flex";
   if (ia && bm) {
     document.getElementById("dashBtn").style.display = "none"; document.getElementById("atkBtn").style.display = "none"; document.getElementById("bossSkillBar").style.display = "flex";
     const fmt = v => v > 0 ? `${Math.ceil(v)}s` : "준비";
     document.getElementById("cdShock").textContent = fmt(bossCd.shockwave); document.getElementById("cdCharge").textContent = fmt(bossCd.charge); document.getElementById("cdBossDash").textContent = fmt(bossCd.bossDash);
     document.getElementById("cdRage").textContent = bossRageLeft > 0 ? `발동 ${Math.ceil(bossRageLeft)}s` : fmt(bossCd.rage);
-    document.getElementById("bsShock").style.borderColor = pendingBossSkill === "shockwave" ? "#facc15" : "#f43f5e";
-    document.getElementById("bsCharge").style.borderColor = pendingBossSkill === "charge" ? "#facc15" : "#f43f5e";
-    document.getElementById("bsDash").style.borderColor = pendingBossSkill === "bossDash" ? "#facc15" : "#f43f5e";
   } else { document.getElementById("bossSkillBar").style.display = "none"; document.getElementById("dashBtn").style.display = ia ? "flex" : "none"; document.getElementById("atkBtn").style.display = ia ? "flex" : "none"; }
   const bBar = document.getElementById("bossHpBar");
   if (mode === "boss" && room.players?.[room.bossId]) { const bp = room.players[room.bossId]; bBar.style.display = "block"; document.getElementById("bossHpName").textContent = `🦖 보스: ${bp.nick}`; document.getElementById("bossHpText").textContent = `${Math.max(0,bp.hp)} / ${bp.maxHp}`; document.getElementById("bossHpFill").style.width = `${Math.max(0,Math.min(100,(bp.hp/bp.maxHp)*100))}%`; } else bBar.style.display = "none";
-  const qt = document.getElementById("qTitle"), ql = document.getElementById("qList");
-  if (mode === "normal") {
-    qt.textContent = "대기열 (QUEUE)"; const s = Object.values(queue).filter(q => q?.id && q.nick).sort((x, y) => (x.joinedAt || 0) - (y.joinedAt || 0));
-    ql.innerHTML = !s.length ? `<div style="font-size:11px;color:#64748b;text-align:center">대기자 없음</div>` : s.map(q => `<div class="qitem ${q.id===myId?'me':''}"><img class="qavatar" src="${q.char||'tannong'}.png" onerror="this.style.display='none'"><span>${q.nick}</span></div>`).join("");
-  } else {
-    qt.textContent = "생존목록 (ALIVE)"; ql.innerHTML = Object.values(room.players || {}).filter(p => p?.alive).map(p => `<div class="qitem ${mode==='boss'?(p.id===room.bossId?'is-boss':''):'t-'+(p.team||'red')}"><img class="qavatar" src="${p.char||'tannong'}.png" onerror="this.style.display='none'"><span>${p.id===room.bossId?'🦖 ':''}${p.nick}</span></div>`).join("");
+  const key = mode + ":" + Object.keys(queue).join(",") + ":" + Object.values(room.players || {}).filter(p => p?.alive).map(p => p.id + p.hp).join(",");
+  if (key !== lastHudKey) {
+    lastHudKey = key;
+    const qt = document.getElementById("qTitle"), ql = document.getElementById("qList");
+    if (mode === "normal") {
+      qt.textContent = "대기열 (QUEUE)"; const s = Object.values(queue).filter(q => q?.id && q.nick).sort((x, y) => (x.joinedAt || 0) - (y.joinedAt || 0));
+      ql.innerHTML = !s.length ? `<div style="font-size:11px;color:#64748b;text-align:center">대기자 없음</div>` : s.map(q => `<div class="qitem ${q.id===myId?'me':''}"><img class="qavatar" src="${q.char||'tannong'}.png" onerror="this.style.display='none'"><span>${q.nick}</span></div>`).join("");
+    } else {
+      qt.textContent = "생존목록 (ALIVE)"; ql.innerHTML = Object.values(room.players || {}).filter(p => p?.alive).map(p => `<div class="qitem ${mode==='boss'?(p.id===room.bossId?'is-boss':''):'t-'+(p.team||'red')}"><img class="qavatar" src="${p.char||'tannong'}.png" onerror="this.style.display='none'"><span>${p.id===room.bossId?'🦖 ':''}${p.nick}</span></div>`).join("");
+    }
   }
   const w = room.weapon || {}, mk = role === "host" ? "host" : "challenger", hw = ia && !bm && w.state === "held" && (w.holder === mk || w.holder === myId);
   document.getElementById("atkBtn").classList.toggle("ready", hw); document.getElementById("atkIcon").textContent = hw ? (weaponEmoji[w.type] || "⚔️") : "⚔️"; document.getElementById("atkTxt").textContent = hw ? `${Math.max(0, w.holdLeft || 0).toFixed(1)}s` : "무기없음";
@@ -554,7 +561,7 @@ async function fireBossSkillAt(cx, cy) {
 cv.addEventListener("touchstart", e => { if (!pendingBossSkill) return; e.preventDefault(); fireBossSkillAt(e.changedTouches[0].clientX, e.changedTouches[0].clientY); }, { passive: false });
 cv.addEventListener("mousedown", e => { if (!pendingBossSkill) return; fireBossSkillAt(e.clientX, e.clientY); });
 async function applyBossSkillDamage(sk) {
-  if (!room?.players) return; sfx.hit(); shakeMag = 16;
+  if (!room?.players) return; sfx.hit(); shakeMag = 14;
   const tgts = Object.values(room.players).filter(p => p?.alive && p.id !== room.bossId); let ac = 0;
   for (const t of tgts) {
     const dx = t.x - sk.x, dy = t.y - sk.y, d = Math.hypot(dx, dy); let hit = false;
@@ -581,7 +588,7 @@ document.getElementById("atkBtn").addEventListener("click", triggerAttack);
 function triggerDash() { initAudio(); if (!inGame || !room || room.status !== "playing" || room.paused || amIBoss() || localMe.dashCd > 0) return; let dx = joy.dx, dy = joy.dy; if (keys["KeyW"] || keys["ArrowUp"]) dy -= 1; if (keys["KeyS"] || keys["ArrowDown"]) dy += 1; if (keys["KeyA"] || keys["ArrowLeft"]) dx -= 1; if (keys["KeyD"] || keys["ArrowRight"]) dx += 1; const l = Math.hypot(dx, dy); if (l > 0.01) { dx /= l; dy /= l; } else { dx = Math.cos(localMe.angle); dy = Math.sin(localMe.angle); } localMe.dashDx = dx; localMe.dashDy = dy; localMe.dashT = DASH_DUR; localMe.dashCd = getCurMode() === "boss" ? BOSS_MODE_USER_DASH_CD : DASH_CD; sfx.dash(); }
 function triggerAttack() { initAudio(); if (!inGame || !room || room.status !== "playing" || room.paused || amIBoss()) return; const w = room.weapon || {}, mk = role === "host" ? "host" : "challenger"; if (w.state !== "held" || (w.holder !== mk && w.holder !== myId) || localAtkState !== "idle") return; localAtkState = "windup"; localAtkTimer = ATK_WINDUP; atkTelegraph = { x: localMe.x, y: localMe.y, angle: localMe.angle }; }
 async function executeAttackHit() {
-  if (!room?.weapon) return;
+  const now = Date.now(); if (!room?.weapon || now - lastHitTs < 150) return; lastHitTs = now;
   slashEffects.push({ x: localMe.x, y: localMe.y, angle: localMe.angle, life: 0.22 }); sfx.swing(); localWeaponTimer = 0; room.weapon.state = "idle"; room.weapon.holder = null;
   fb("room/weapon", "PATCH", { state: "idle", holder: null, timer: 0, holdLeft: 0 }).catch(() => {});
   const mode = getCurMode();
@@ -600,13 +607,17 @@ async function executeAttackHit() {
         if (Math.hypot(dx, dy) <= ATK_RANGE + PLAYER_R * 0.9) { let df = Math.atan2(dy, dx) - localMe.angle; while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2; if (Math.abs(df) <= 0.85) isHit = true; }
       }
       if (!isHit) continue;
-      t.hp = Math.max(0, Number(t.hp ?? 1) - 1); t.alive = t.hp > 0; sfx.hit(); shakeMag = 12; triggerHitFlash(); addFloat(t.x, t.y - 45, "-1", "#f87171");
-      await fb(`room/players/${t.id}`, "PATCH", { hp: t.hp, alive: t.alive });
+      const latestT = await fb(`room/players/${t.id}`, "GET").catch(() => t);
+      const nh = Math.max(0, Number(latestT?.hp ?? t.hp ?? 1) - 1), alive = nh > 0;
+      t.hp = nh; t.alive = alive; sfx.hit(); shakeMag = 11; triggerHitFlash(); addFloat(t.x, t.y - 45, "-1", "#f87171");
+      await fb(`room/players/${t.id}`, "PATCH", { hp: nh, alive });
       if (isTargetBoss) {
-        room.bossDamage = room.bossDamage || {}; const dr = room.bossDamage[myId] || { nick: myNick, char: myChar, dmg: 0 }; dr.dmg++; room.bossDamage[myId] = dr;
+        const curRec = await fb(`room/bossDamage/${myId}`, "GET").catch(() => null);
+        const dr = { nick: myNick, char: myChar, dmg: (curRec?.dmg || 0) + 1 };
+        room.bossDamage = room.bossDamage || {}; room.bossDamage[myId] = dr;
         fb(`room/bossDamage/${myId}`, "PUT", dr).catch(() => {});
-        if (!t.alive) { sfx.kill(); await fb("room", "PATCH", { status: "ended", winner: "challenger", winText: "🎉 도전자가 보스를 처치했습니다!" }); }
-      } else if (mode === "team" && !t.alive) {
+        if (!alive) { sfx.kill(); await fb("room", "PATCH", { status: "ended", winner: "challenger", winText: "🎉 도전자가 보스를 처치했습니다!" }); }
+      } else if (mode === "team" && !alive) {
         const ap = Object.values(room.players).filter(p => p?.alive && p.id !== t.id), at = new Set(ap.map(p => p.team || p.id));
         if (ap.length <= 1 || at.size <= 1) { const wt = ap[0]?.team || mp.team, ns = Object.values(room.players).filter(p => p?.team === wt).map(p => p.nick).join(", "); sfx.kill(); await fb("room", "PATCH", { status: "ended", winner: "team", winText: `🏆 ${TEAM_NAMES[wt] || wt} 승리!\n팀원: ${ns}` }); }
       }
@@ -617,28 +628,23 @@ async function executeAttackHit() {
   const mk = role === "host" ? "host" : "challenger", tk = mk === "host" ? "challenger" : "host", tg = room[tk];
   const dx = tg.x - localMe.x, dy = tg.y - localMe.y; if (Math.hypot(dx, dy) > ATK_RANGE + PLAYER_R * 0.8) return;
   let df = Math.atan2(dy, dx) - localMe.angle; while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2; if (Math.abs(df) > 0.78) return;
-  if (tg.invul && Date.now() < tg.invul) return;
+  if (tg.invul && now < tg.invul) return;
   if (mk === "host" && room.augs?.missRate > 0 && Math.random() * 100 < room.augs.missRate) { addFloat(tg.x, tg.y - 40, "MISS!", "#fbbf24"); return; }
   if (tk === "host" && room.augs?.shield) { room.augs.shield = false; fb("room/augs/shield", "PUT", false).catch(() => {}); return; }
   let dmg = 1; if (mk === "host" && room.augs?.doubleDmg) { dmg = 2; room.augs.doubleDmg = false; fb("room/augs/doubleDmg", "PUT", false).catch(() => {}); }
-  const nh = Math.max(0, (tg.hp || 1) - dmg); sfx.hit(); shakeMag = 14; triggerHitFlash();
+  const nh = Math.max(0, (tg.hp || 1) - dmg); sfx.hit(); shakeMag = 12; triggerHitFlash();
   if (nh <= 0) {
     sfx.kill();
     if (tk === "challenger") {
-      localMe.x = HOST_SPAWN_X; localMe.y = HOST_SPAWN_Y; const nk = (room.kills || 0) + 1, hh = Math.min(5, (room.host.hp || 1) + 1);
-      if (nk >= (room.goal || 3)) await fb("room", "PATCH", { kills: nk, "host/hp": hh, challenger: null, status: "ended", winner: "host", paused: false });
+      localMe.x = HOST_SPAWN_X; localMe.y = HOST_SPAWN_Y; const nk = (room.kills || 0) + 1, hh = Math.min(5, (room.host.hp || 1) + 1), g = Math.max(3, room.goal || 3);
+      if (nk >= g) await fb("room", "PATCH", { kills: nk, "host/hp": hh, challenger: null, status: "ended", winner: "host", paused: false });
       else await fb("room", "PATCH", { kills: nk, "host/hp": hh, challenger: null, paused: true, augChoices: [...AUG_POOL].sort(() => Math.random() - 0.5).slice(0, 3) });
     } else await fb("room", "PATCH", { "host/hp": 0, status: "ended", winner: "challenger", winText: "도전자가 양래를 처치했습니다!", paused: false });
-  } else await fb(`room/${tk}`, "PATCH", { hp: nh, invul: Date.now() + INVUL_HIT * 1000 });
-}
-function claimWeapon(holderId) {
-  const now = Date.now(); if (!room?.weapon || room.weapon.state !== "spawned" || now - lastPickupReq < 250) return;
-  lastPickupReq = now; room.weapon.state = "held"; room.weapon.holder = holderId; room.weapon.holdLeft = WEAPON_HOLD_TIME; localWeaponTimer = 0;
-  fb("room/weapon", "PATCH", { state: "held", holder: holderId, holdLeft: WEAPON_HOLD_TIME }).catch(() => {}); sfx.pickup();
+  } else await fb(`room/${tk}`, "PATCH", { hp: nh, invul: now + INVUL_HIT * 1000 });
 }
 function updateLocal(dt) {
   if (!room || room.status !== "playing" || room.paused) return; const mode = getCurMode();
-  if (mode === "normal") { if (room.challenger) { if (room.roundStart !== lastRoundStart) { lastRoundStart = room.roundStart; localRoundLeft = ROUND_TIME; } localRoundLeft = Math.max(0, localRoundLeft - dt); } else localRoundLeft = ROUND_TIME; } else localMatchElapsed += dt;
+  if (mode === "normal") { if (room.challenger) { if (room.roundStart !== lastRoundStart) { lastRoundStart = room.roundStart; localRoundLeft = ROUND_TIME; } localRoundLeft = Math.max(0, localRoundLeft - dt); } else localRoundLeft = ROUND_TIME; }
   Object.keys(bossCd).forEach(k => { if (bossCd[k] > 0) bossCd[k] = Math.max(0, bossCd[k] - dt); }); if (bossRageLeft > 0) bossRageLeft = Math.max(0, bossRageLeft - dt);
   const bm = amIBoss(), amIC = (role === "viewer" && room.challenger?.id === myId), ia = mode === "normal" ? (role === "host" || amIC) : room.players?.[myId]?.alive, z = getZone();
   if (localMe.dashCd > 0) { localMe.dashCd = Math.max(0, localMe.dashCd - dt); document.getElementById("dashBtn").classList.add("cool"); document.getElementById("dashCd").textContent = `${localMe.dashCd.toFixed(1)}s`; } else { document.getElementById("dashBtn").classList.remove("cool"); document.getElementById("dashCd").textContent = "대쉬"; }
@@ -650,13 +656,6 @@ function updateLocal(dt) {
     localMe.x = Math.max(z.left + PLAYER_R, Math.min(z.right - PLAYER_R, localMe.x)); localMe.y = Math.max(z.top + PLAYER_R, Math.min(z.bottom - PLAYER_R, localMe.y));
   }
   const w = room.weapon;
-  if (ia && !bm && w?.state === "spawned" && Math.hypot(localMe.x - w.x, localMe.y - w.y) < WEAPON_PICKUP_R) {
-    if (mode === "normal") {
-      const oppD = role === "host" && room.challenger ? Math.hypot(room.challenger.x - w.x, room.challenger.y - w.y) : Infinity;
-      const myD = Math.hypot(localMe.x - w.x, localMe.y - w.y);
-      if (myD <= oppD) claimWeapon(role === "host" ? "host" : "challenger");
-    } else claimWeapon(myId);
-  }
   if (role === "host" && w && (mode !== "normal" || room.challenger)) {
     const wt = mode === "boss" ? 1.0 : WEAPON_WARN_TIME, st = mode === "boss" ? BOSS_WEAPON_INTERVAL : WEAPON_SPAWN_TIME;
     if (w.state === "idle") { localWeaponTimer += dt; if (localWeaponTimer >= wt) { w.state = "warn"; w.type = ["w1","w2","w3"][Math.floor(Math.random()*3)]; w.x = Math.round(z.left + 60 + Math.random() * Math.max(10, z.width - 120)); w.y = Math.round(z.top + 60 + Math.random() * Math.max(10, z.height - 120)); fb("room/weapon", "PUT", w).catch(() => {}); sfx.warn(); } }
@@ -667,7 +666,7 @@ function updateLocal(dt) {
         const hd = Math.hypot(localMe.x - w.x, localMe.y - w.y); if (hd < bestD) { bestD = hd; bestId = "host"; }
         if (room.challenger) { const cd = Math.hypot(room.challenger.x - w.x, room.challenger.y - w.y); if (cd < bestD) { bestD = cd; bestId = "challenger"; } }
       } else for (const p of Object.values(room.players || {})) { if (!p?.alive || (mode === "boss" && p.id === room.bossId)) continue; const px = p.id === myId ? localMe.x : p.x, py = p.id === myId ? localMe.y : p.y, d = Math.hypot(px - w.x, py - w.y); if (d < bestD) { bestD = d; bestId = p.id; } }
-      if (bestId) claimWeapon(bestId);
+      if (bestId) { w.state = "held"; w.holder = bestId; w.holdLeft = WEAPON_HOLD_TIME; localWeaponTimer = 0; fb("room/weapon", "PATCH", { state: "held", holder: bestId, holdLeft: WEAPON_HOLD_TIME }).catch(() => {}); sfx.pickup(); }
     } else if (w.state === "held") { localWeaponTimer += dt; w.holdLeft = Math.max(0, WEAPON_HOLD_TIME - localWeaponTimer); if (localWeaponTimer >= WEAPON_HOLD_TIME) { w.state = "idle"; w.holder = null; localWeaponTimer = 0; fb("room/weapon", "PUT", w).catch(() => {}); } }
   }
   const lp = 1 - Math.exp(-15 * dt);
@@ -722,9 +721,10 @@ function drawPlayer(x, y, p, isHost, facingAngle, borderColor, isBoss) {
   if (Math.hypot(x - prev.x, y - prev.y) > 0.35) prev.moving = now + 130; prev.x = x; prev.y = y; prevPos[pid] = prev;
   const isMoving = now < prev.moving, wobble = isMoving ? Math.sin(now * 0.018) * 0.16 : 0, bounceY = isMoving ? -Math.abs(Math.sin(now * 0.018)) * 5 : 0;
   ctx.save(); ctx.globalAlpha = (p.invul && now < p.invul && Math.floor(now / 80) % 2 === 0) ? 0.4 : 1.0; ctx.translate(x, y + bounceY); if (wobble) ctx.rotate(wobble);
+  if (borderColor) { ctx.beginPath(); ctx.arc(0, 0, ms * 0.48, 0, Math.PI * 2); ctx.strokeStyle = borderColor; ctx.lineWidth = isBoss ? 6 : 3.5; ctx.stroke(); }
   const im = imgs[p.char || (isHost ? "yangrae" : "tannong")];
-  if (im?.ok && im.naturalWidth > 0) { const r = im.naturalWidth / im.naturalHeight; let dw = ms, dh = ms; if (r >= 1) dh = ms / r; else dw = ms * r; if (borderColor) { ctx.shadowColor = borderColor; ctx.shadowBlur = isBoss ? 14 : 8; } ctx.drawImage(im, -dw / 2, -dh / 2, dw, dh); ctx.shadowBlur = 0; }
-  else { ctx.beginPath(); ctx.arc(0, 0, PLAYER_R * (isBoss ? 2.5 : (isWide ? 0.6 : 1)), 0, Math.PI * 2); ctx.fillStyle = isHost ? "#e11d48" : "#38bdf8"; ctx.fill(); if (borderColor) { ctx.strokeStyle = borderColor; ctx.lineWidth = isBoss ? 8 : 4; ctx.stroke(); } }
+  if (im?.ok && im.naturalWidth > 0) { const r = im.naturalWidth / im.naturalHeight; let dw = ms, dh = ms; if (r >= 1) dh = ms / r; else dw = ms * r; ctx.drawImage(im, -dw / 2, -dh / 2, dw, dh); }
+  else { ctx.beginPath(); ctx.arc(0, 0, PLAYER_R * (isBoss ? 2.5 : (isWide ? 0.6 : 1)), 0, Math.PI * 2); ctx.fillStyle = isHost ? "#e11d48" : "#38bdf8"; ctx.fill(); }
   ctx.restore();
   const w = room?.weapon, k = isHost ? "host" : "challenger";
   if (w?.state === "held" && (w.holder === k || w.holder === p.id)) {
