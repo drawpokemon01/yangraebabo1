@@ -285,7 +285,7 @@ const AUG_POOL = [
   { id: "imcha", icon: "⚠️", name: "너 임차", desc: "다음 입장하는 도전자에게 시작 즉시 1데미지 적립" }
 ];
 
-// --- DOM 캐싱 (매 프레임 탐색 제거) ---
+// --- DOM 캐싱 ---
 const dom = {};
 [
   "nickInput","modal","err","lobbyModal","normalPanel","bossPanel","teamPanel",
@@ -295,10 +295,11 @@ const dom = {};
   "game","cv","hitFlash","bossHpBar","bossHpName","bossHpText","bossHpFill",
   "netBadge","scoreBadge","specBanner","qTitle","qList","joy","knob",
   "dashBtn","dashCd","atkBtn","atkIcon","atkTxt","bossSkillBar",
+  "bsShock","bsCharge","bsDash","bsRage",
   "cdShock","cdCharge","cdBossDash","cdRage","emoteBar","titleScreen","pwIn"
 ].forEach(id => { dom[id] = document.getElementById(id); });
 
-// --- 닉네임 오프스크린 캔버스 캐싱 (strokeText GPU 부하 제거) ---
+// --- 닉네임 오프스크린 캔버스 캐싱 ---
 const nickCache = new Map();
 function getNickSprite(text, fontSize, lw) {
   const key = `${text}|${fontSize}|${lw}`;
@@ -372,7 +373,7 @@ let hostTickBusy = false, lastReturnedEndedRound = 0, bossSkillTimeout = null, w
 const keys = {}, joy = { active: false, id: null, dx: 0, dy: 0, cx: 0, cy: 0 };
 let localAtkState = "idle", localAtkTimer = 0;
 
-// --- 캔버스 DPR 제한 (모바일 고해상도 버벅임 방지) ---
+// --- 캔버스 DPR 제한 ---
 const cv = dom.cv, ctx = cv.getContext("2d", { alpha: false });
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -787,8 +788,14 @@ function updateHUD(amIC) {
   if (ia && bm) {
     dom.dashBtn.style.display = "none"; dom.atkBtn.style.display = "none"; dom.bossSkillBar.style.display = "flex";
     const fmt = v => v > 0 ? `${Math.ceil(v)}s` : "준비";
-    dom.cdShock.textContent = fmt(bossCd.shockwave); dom.cdCharge.textContent = fmt(bossCd.charge); dom.cdBossDash.textContent = fmt(bossCd.bossDash);
+    dom.cdShock.textContent = fmt(bossCd.shockwave);
+    dom.cdCharge.textContent = fmt(bossCd.charge);
+    dom.cdBossDash.textContent = fmt(bossCd.bossDash);
     dom.cdRage.textContent = bossRageLeft > 0 ? `발동 ${Math.ceil(bossRageLeft)}s` : fmt(bossCd.rage);
+    dom.bsShock.style.opacity = bossCd.shockwave > 0 ? "0.45" : "1";
+    dom.bsCharge.style.opacity = bossCd.charge > 0 ? "0.45" : "1";
+    dom.bsDash.style.opacity = bossCd.bossDash > 0 ? "0.45" : "1";
+    dom.bsRage.style.opacity = (bossCd.rage > 0 && bossRageLeft <= 0) ? "0.45" : "1";
   } else { dom.bossSkillBar.style.display = "none"; dom.dashBtn.style.display = ia ? "flex" : "none"; dom.atkBtn.style.display = ia ? "flex" : "none"; }
   if (mode === "boss" && room.players?.[room.bossId]) { const bp = room.players[room.bossId]; dom.bossHpBar.style.display = "block"; dom.bossHpName.textContent = `🦖 보스: ${bp.nick}`; dom.bossHpText.textContent = `${Math.max(0,bp.hp)} / ${bp.maxHp}`; dom.bossHpFill.style.width = `${Math.max(0,Math.min(100,(bp.hp/bp.maxHp)*100))}%`; } else dom.bossHpBar.style.display = "none";
   const key = mode + ":" + Object.keys(queue).join(",") + ":" + Object.values(room.players || {}).filter(p => p?.alive).map(p => p.id + p.hp).join(",");
@@ -810,7 +817,13 @@ function updateHUD(amIC) {
 function useBossSkill(type) {
   initAudio(); if (!inGame || !room || !amIBoss() || room.status !== "playing") return;
   if (room.bossSkill && serverNow() < room.bossSkill.hitTs) return;
-  if (type === "rage") { if (bossCd.rage > 0 || bossRageLeft > 0) return; bossRageLeft = 10; bossCd.rage = 17; pendingBossSkill = null; sfx.rage(); addFloat(localMe.x, localMe.y - 60, "🔥 분노! 이속 1.5배!", "#facc15"); return; }
+  if (type === "rage") {
+    if (bossCd.rage > 0 || bossRageLeft > 0) return;
+    bossRageLeft = 10; bossCd.rage = 15; pendingBossSkill = null;
+    sfx.rage(); addFloat(localMe.x, localMe.y - 60, "🔥 분노! 이속 1.5배!", "#facc15");
+    updateHUD(false);
+    return;
+  }
   if (bossCd[type] > 0) return; pendingBossSkill = pendingBossSkill === type ? null : type; if (pendingBossSkill) addFloat(localMe.x, localMe.y - 70, "🎯 나갈 위치를 터치하세요!", "#facc15");
 }
 async function fireBossSkillAt(cx, cy) {
@@ -819,7 +832,10 @@ async function fireBossSkillAt(cx, cy) {
   const type = pendingBossSkill; pendingBossSkill = null;
   const r = cv.getBoundingClientRect(), wx = (cx - r.left - lastCam.ox) / lastCam.scale, wy = (cy - r.top - lastCam.oy) / lastCam.scale;
   const ang = Math.atan2(wy - localMe.y, wx - localMe.x); localMe.angle = ang;
-  if (type === "shockwave") bossCd.shockwave = 83; else if (type === "charge") bossCd.charge = 42; else bossCd.bossDash = 21;
+  if (type === "shockwave") bossCd.shockwave = 12;
+  else if (type === "charge") bossCd.charge = 8;
+  else bossCd.bossDash = 5;
+  updateHUD(false);
   const sk = { type, x: Math.round(localMe.x), y: Math.round(localMe.y), angle: ang, startTs: now, hitTs: now + BOSS_SKILL_WARN_MS };
   room.bossSkill = sk;
   await rtdb.ref("room/bossSkill").set(sk); sfx.warn();
@@ -962,7 +978,6 @@ function updateLocal(dt) {
       if (bestId) { const heldUntil = serverNow() + WEAPON_HOLD_TIME * 1000; w.state = "held"; w.holder = bestId; w.holdLeft = WEAPON_HOLD_TIME; w.heldUntil = heldUntil; localWeaponTimer = 0; wsPatch("room/weapon", { state: "held", holder: bestId, holdLeft: WEAPON_HOLD_TIME, heldUntil }).catch(() => {}); sfx.pickup(); }
     } else if (w.state === "held") { localWeaponTimer += dt; w.holdLeft = Math.max(0, w.heldUntil ? (w.heldUntil - serverNow()) / 1000 : WEAPON_HOLD_TIME - localWeaponTimer); if (w.holdLeft <= 0) { w.state = "idle"; w.holder = null; w.heldUntil = 0; localWeaponTimer = 0; rtdb.ref("room/weapon").set(w).catch(() => {}); } }
   }
-  // --- 속도 기반 예측 보간 (데드레커닝) ---
   const lp = 1 - Math.exp(-20 * dt);
   const predict = (ip, src) => {
     if (!src) return;
@@ -985,6 +1000,7 @@ function updateLocal(dt) {
 }
 function renderLoop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000); lastTime = now; updateLocal(dt);
+  if (amIBoss() && room?.status === "playing") updateHUD(false);
   const mode = getCurMode(), isWide = (mode === "team" || mode === "boss"), zone = getZone(), tLeft = getTimeLeft();
   const vw = window.innerWidth, vh = window.innerHeight;
   ctx.fillStyle = "#064e3b"; ctx.fillRect(0, 0, vw, vh);
@@ -1032,7 +1048,15 @@ function drawPlayer(x, y, p, isHost, facingAngle, borderColor, isBoss) {
   if (Math.hypot(x - prev.x, y - prev.y) > 0.35) prev.moving = now + 130; prev.x = x; prev.y = y; prevPos[pid] = prev;
   const isMoving = now < prev.moving, wobble = isMoving ? Math.sin(now * 0.018) * 0.16 : 0, bounceY = isMoving ? -Math.abs(Math.sin(now * 0.018)) * 5 : 0;
   ctx.save(); ctx.globalAlpha = (p.invul && now < p.invul && Math.floor(now / 80) % 2 === 0) ? 0.4 : 1.0; ctx.translate(x, y + bounceY); if (wobble) ctx.rotate(wobble);
-  if (borderColor) { ctx.beginPath(); ctx.arc(0, 0, ms * 0.48, 0, Math.PI * 2); ctx.strokeStyle = borderColor; ctx.lineWidth = isBoss ? 6 : 3.5; ctx.stroke(); }
+  if (borderColor) {
+    ctx.beginPath();
+    ctx.arc(0, 0, ms * 0.5, 0, Math.PI * 2);
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = isBoss ? 8 : 3.5;
+    if (isBoss) { ctx.shadowColor = "#ef4444"; ctx.shadowBlur = 18; }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
   const im = imgs[p.char || (isHost ? "yangrae" : "tannong")];
   if (im?.ok && im.naturalWidth > 0) { const r = im.naturalWidth / im.naturalHeight; let dw = ms, dh = ms; if (r >= 1) dh = ms / r; else dw = ms * r; ctx.drawImage(im, -dw / 2, -dh / 2, dw, dh); }
   else { ctx.beginPath(); ctx.arc(0, 0, PLAYER_R * (isBoss ? 2.5 : (isWide ? 0.6 : 1)), 0, Math.PI * 2); ctx.fillStyle = isHost ? "#e11d48" : "#38bdf8"; ctx.fill(); }
