@@ -272,7 +272,7 @@ const WEAPON_PICKUP_R = Math.round((PLAYER_R + 24) * 1.5);
 const SPEED = 290, DASH_SPEED = 780, DASH_DUR = 0.16, DASH_CD = 1.6, BOSS_MODE_USER_DASH_CD = 1.2;
 const WEAPON_WARN_TIME = 1.8, WEAPON_SPAWN_TIME = 2.8, BOSS_WEAPON_INTERVAL = 2.0, WEAPON_HOLD_TIME = 4.0;
 const ATK_WINDUP = 0.3, ATK_RECOVER = 0.1, ATK_RANGE = 145, INVUL_JOIN = 1.0, INVUL_HIT = 0.5;
-const HEARTBEAT_MS = 1000, GHOST_TIMEOUT_MS = 4500, BOSS_SKILL_WARN_MS = 1800;
+const HEARTBEAT_MS = 1000, GHOST_TIMEOUT_MS = 4500, BOSS_SKILL_WARN_MS = 1500;
 const TEAM_COLORS = { red: "#ef4444", blue: "#3b82f6", yellow: "#eab308", green: "#22c55e", purple: "#a855f7" };
 const TEAM_NAMES = { red: "빨강팀", blue: "파랑팀", yellow: "노랑팀", green: "초록팀", purple: "보라팀" };
 const TEAM_KEYS = ["red", "blue", "yellow", "green", "purple"];
@@ -396,6 +396,13 @@ function getZone() {
   const px = (ARENA_W / 2) * shrink, py = (ARENA_H / 2) * shrink;
   return { left: px, right: ARENA_W - px, top: py, bottom: ARENA_H - py, width: ARENA_W - px * 2, height: ARENA_H - py * 2, shrinking: shrink > 0.001 };
 }
+function getMinBossHp() {
+  const hostCount = room?.host ? 1 : 0;
+  const qCount = Object.values(queue).filter(q => q?.id && q.nick).length;
+  const totalPlayers = hostCount + qCount;
+  const challengers = Math.max(1, totalPlayers - 1);
+  return challengers * 10;
+}
 function resetBossState() {
   bossCd.shockwave = bossCd.charge = bossCd.bossDash = bossCd.rage = 0;
   bossRageLeft = 0; pendingBossSkill = null;
@@ -453,9 +460,16 @@ function restartSyncLoop(delay = 0) {
   if (delay > 0) syncTimer = setTimeout(() => { if (inGame && myGen === syncGen) syncLoop(myGen); }, delay);
   else syncLoop(myGen);
 }
-async function setRoomMode(mode) { if (role !== "host" || !room) return; await wsPatch("room", { mode, goal: Math.max(3, parseInt(dom.goalIn?.value) || 3), bossHp: Math.max(10, parseInt(dom.bossHpIn?.value) || 20), bossId: room.bossId || room.host?.id || myId, teamSize: room.teamSize || 2 }); }
+async function setRoomMode(mode) { if (role !== "host" || !room) return; await wsPatch("room", { mode, goal: Math.max(3, parseInt(dom.goalIn?.value) || 3), bossHp: Math.max(getMinBossHp(), parseInt(dom.bossHpIn?.value) || getMinBossHp()), bossId: room.bossId || room.host?.id || myId, teamSize: room.teamSize || 2 }); }
 async function updateGoalConfig() { if (role !== "host" || !room) return; let g = Math.max(3, Math.min(20, parseInt(dom.goalIn.value) || 3)); dom.goalIn.value = g; await rtdb.ref("room/goal").set(g); }
-async function updateBossConfig() { if (role !== "host" || !room) return; let hp = Math.max(10, parseInt(dom.bossHpIn.value) || 20); dom.bossHpIn.value = hp; await rtdb.ref("room/bossHp").set(hp); }
+async function updateBossConfig() {
+  if (role !== "host" || !room) return;
+  const minHp = getMinBossHp();
+  let hp = Math.max(minHp, parseInt(dom.bossHpIn.value) || minHp);
+  dom.bossHpIn.min = minHp;
+  dom.bossHpIn.value = hp;
+  await rtdb.ref("room/bossHp").set(hp);
+}
 async function setBossPlayer(pid) { if (role !== "host" || !room || room.mode !== "boss") return; await rtdb.ref("room/bossId").set(pid); }
 async function pickRandomBoss() { if (role !== "host" || !room || room.mode !== "boss") return; const pool = []; if (room.host?.id) pool.push(room.host); Object.values(queue).forEach(q => { if (q?.id && q.nick) pool.push(q); }); if (!pool.length) return; await rtdb.ref("room/bossId").set(pool[Math.floor(Math.random() * pool.length)].id); }
 async function setTeamSize(s) { if (role !== "host" || !room) return; await rtdb.ref("room/teamSize").set(s); }
@@ -487,7 +501,18 @@ function updateLobbyUI() {
   dom.bossPanel.style.display = (role === "host" && m === "boss") ? "flex" : "none";
   dom.teamPanel.style.display = (role === "host" && m === "team") ? "flex" : "none";
   if (room.goal && document.activeElement.id !== "goalIn") dom.goalIn.value = Math.max(3, room.goal);
-  if (room.bossHp && document.activeElement.id !== "bossHpIn") dom.bossHpIn.value = room.bossHp;
+  const minBossHp = getMinBossHp();
+  dom.bossHpIn.min = minBossHp;
+  const bossLabel = dom.bossPanel.querySelector("label");
+  if (bossLabel) bossLabel.textContent = `보스 HP (최소 ${minBossHp} 이상)`;
+  if (document.activeElement.id !== "bossHpIn") {
+    const curHp = Math.max(minBossHp, parseInt(room.bossHp) || minBossHp);
+    dom.bossHpIn.value = curHp;
+    if (role === "host" && (room.bossHp || 0) < minBossHp) {
+      room.bossHp = minBossHp;
+      rtdb.ref("room/bossHp").set(minBossHp).catch(() => {});
+    }
+  }
   const ts = room.teamSize || 2;
   dom.tsize2.classList.toggle("active", ts === 2);
   dom.tsize3.classList.toggle("active", ts === 3);
@@ -511,7 +536,7 @@ function updateLobbyUI() {
 async function kickPlayer(pid, pnick) { if (role !== "host" || !pid || !confirm(`'${pnick}' 님을 추방할까요?`)) return; try { await fb(`queue/${pid}`, "DELETE"); await rtdb.ref(`room/kicked/${pid}`).set(serverNow()); delete queue[pid]; updateLobbyUI(); } catch (_) {} }
 async function hostStartMatch() {
   initAudio(); if (role !== "host" || !room) return;
-  const now = serverNow(), mode = room.mode || "normal", goal = Math.max(3, parseInt(dom.goalIn?.value) || room.goal || 3), bHp = Math.max(10, parseInt(room.bossHp) || 20), teams = room.teams || {}, players = {};
+  const now = serverNow(), mode = room.mode || "normal", goal = Math.max(3, parseInt(dom.goalIn?.value) || room.goal || 3), minBossHp = getMinBossHp(), bHp = Math.max(minBossHp, parseInt(room.bossHp) || minBossHp), teams = room.teams || {}, players = {};
   const all = []; if (room.host) all.push({ id: room.host.id, nick: room.host.nick, char: "yangrae" });
   Object.values(queue).filter(q => q?.id && q.nick).forEach(q => all.push({ id: q.id, nick: q.nick, char: q.char || "tannong" }));
   let validBossId = room.bossId;
@@ -785,7 +810,7 @@ function updateHUD(amIC) {
 function useBossSkill(type) {
   initAudio(); if (!inGame || !room || !amIBoss() || room.status !== "playing") return;
   if (room.bossSkill && serverNow() < room.bossSkill.hitTs) return;
-  if (type === "rage") { if (bossCd.rage > 0 || bossRageLeft > 0) return; bossRageLeft = 10; bossCd.rage = 20; pendingBossSkill = null; sfx.rage(); addFloat(localMe.x, localMe.y - 60, "🔥 분노! 이속 1.5배!", "#facc15"); return; }
+  if (type === "rage") { if (bossCd.rage > 0 || bossRageLeft > 0) return; bossRageLeft = 10; bossCd.rage = 17; pendingBossSkill = null; sfx.rage(); addFloat(localMe.x, localMe.y - 60, "🔥 분노! 이속 1.5배!", "#facc15"); return; }
   if (bossCd[type] > 0) return; pendingBossSkill = pendingBossSkill === type ? null : type; if (pendingBossSkill) addFloat(localMe.x, localMe.y - 70, "🎯 나갈 위치를 터치하세요!", "#facc15");
 }
 async function fireBossSkillAt(cx, cy) {
@@ -794,7 +819,7 @@ async function fireBossSkillAt(cx, cy) {
   const type = pendingBossSkill; pendingBossSkill = null;
   const r = cv.getBoundingClientRect(), wx = (cx - r.left - lastCam.ox) / lastCam.scale, wy = (cy - r.top - lastCam.oy) / lastCam.scale;
   const ang = Math.atan2(wy - localMe.y, wx - localMe.x); localMe.angle = ang;
-  if (type === "shockwave") bossCd.shockwave = 100; else if (type === "charge") bossCd.charge = 50; else bossCd.bossDash = 25;
+  if (type === "shockwave") bossCd.shockwave = 83; else if (type === "charge") bossCd.charge = 42; else bossCd.bossDash = 21;
   const sk = { type, x: Math.round(localMe.x), y: Math.round(localMe.y), angle: ang, startTs: now, hitTs: now + BOSS_SKILL_WARN_MS };
   room.bossSkill = sk;
   await rtdb.ref("room/bossSkill").set(sk); sfx.warn();
@@ -808,8 +833,8 @@ async function applyBossSkillDamage(sk) {
   const now = serverNow(), tgts = Object.values(room.players).filter(p => p?.alive && p.id !== room.bossId); let ac = 0;
   for (const t of tgts) {
     const dx = t.x - sk.x, dy = t.y - sk.y, d = Math.hypot(dx, dy); let hit = false;
-    if (sk.type === "shockwave") { let df = Math.atan2(dy, dx) - sk.angle; while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2; if (d <= 420 && Math.abs(df) <= Math.PI / 3) hit = true; }
-    else { const c = Math.cos(-sk.angle), s = Math.sin(-sk.angle), lx = dx * c - dy * s, ly = dx * s + dy * c; if (sk.type === "charge" ? (lx >= 0 && lx <= 532 && Math.abs(ly) <= PLAYER_R * 1.68 * 1.4) : (lx >= 0 && lx <= 252 && Math.abs(ly) <= PLAYER_R * 1.4 * 1.4)) hit = true; }
+    if (sk.type === "shockwave") { let df = Math.atan2(dy, dx) - sk.angle; while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2; if (d <= 504 && Math.abs(df) <= Math.PI / 3) hit = true; }
+    else { const c = Math.cos(-sk.angle), s = Math.sin(-sk.angle), lx = dx * c - dy * s, ly = dx * s + dy * c; if (sk.type === "charge" ? (lx >= 0 && lx <= 638 && Math.abs(ly) <= PLAYER_R * 1.68 * 1.68) : (lx >= 0 && lx <= 302 && Math.abs(ly) <= PLAYER_R * 1.4 * 1.68)) hit = true; }
     if (hit && !(t.invul && now < t.invul)) {
       const tx = await fbTx(`room/players/${t.id}`, cur => {
         if (!cur || !cur.alive || (cur.invul && now < cur.invul)) return undefined;
@@ -916,7 +941,8 @@ function updateLocal(dt) {
     if (dtTxt !== lastDashTxt) { lastDashTxt = dtTxt; dom.dashBtn.classList.add("cool"); dom.dashCd.textContent = dtTxt; }
   } else if (lastDashTxt !== "대쉬") { lastDashTxt = "대쉬"; dom.dashBtn.classList.remove("cool"); dom.dashCd.textContent = "대쉬"; }
   if (localAtkState === "windup") { localAtkTimer -= dt; if (localAtkTimer <= 0) { executeAttackHit(); localAtkState = "recover"; localAtkTimer = ATK_RECOVER; atkTelegraph = null; } } else if (localAtkState === "recover") { localAtkTimer -= dt; if (localAtkTimer <= 0) localAtkState = "idle"; }
-  if (ia && localAtkState !== "windup") {
+  const bossLocked = bm && room.bossSkill && serverNow() < room.bossSkill.hitTs;
+  if (ia && localAtkState !== "windup" && !bossLocked) {
     let dx = joy.dx, dy = joy.dy; if (keys["KeyW"] || keys["ArrowUp"]) dy -= 1; if (keys["KeyS"] || keys["ArrowDown"]) dy += 1; if (keys["KeyA"] || keys["ArrowLeft"]) dx -= 1; if (keys["KeyD"] || keys["ArrowRight"]) dx += 1; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
     const cs = bm ? (bossRageLeft > 0 ? SPEED * 1.5 : SPEED * 0.7) : SPEED;
     if (localMe.dashT > 0) { localMe.dashT -= dt; localMe.x += localMe.dashDx * DASH_SPEED * dt; localMe.y += localMe.dashDy * DASH_SPEED * dt; } else if (l > 0.01) { localMe.x += dx * cs * dt; localMe.y += dy * cs * dt; localMe.angle = Math.atan2(dy, dx); }
@@ -977,8 +1003,8 @@ function renderLoop(now) {
   if (room?.bossSkill && svNow < room.bossSkill.hitTs) {
     const sk = room.bossSkill, bl = Math.floor(svNow / 120) % 2 === 0 ? 0.48 : 0.18;
     ctx.save(); ctx.fillStyle = `rgba(239,68,68,${bl})`; ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 4;
-    if (sk.type === "shockwave") { ctx.beginPath(); ctx.moveTo(sk.x, sk.y); ctx.arc(sk.x, sk.y, 420, sk.angle - Math.PI / 3, sk.angle + Math.PI / 3); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-    else { ctx.translate(sk.x, sk.y); ctx.rotate(sk.angle); const h = sk.type === "charge" ? PLAYER_R * 2.4 * 1.4 : PLAYER_R * 2 * 1.4, len = sk.type === "charge" ? 532 : 252; ctx.fillRect(0, -h / 2, len, h); ctx.strokeRect(0, -h / 2, len, h); }
+    if (sk.type === "shockwave") { ctx.beginPath(); ctx.moveTo(sk.x, sk.y); ctx.arc(sk.x, sk.y, 504, sk.angle - Math.PI / 3, sk.angle + Math.PI / 3); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    else { ctx.translate(sk.x, sk.y); ctx.rotate(sk.angle); const h = sk.type === "charge" ? PLAYER_R * 2.4 * 1.68 : PLAYER_R * 2 * 1.68, len = sk.type === "charge" ? 638 : 302; ctx.fillRect(0, -h / 2, len, h); ctx.strokeRect(0, -h / 2, len, h); }
     ctx.restore();
   }
   if (room?.weapon?.state === "held") {
